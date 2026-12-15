@@ -1716,6 +1716,29 @@ function setPath(path, value){
 function download(name, text, type='application/json'){
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([name.endsWith('.csv')?'\ufeff'+text:text],{type})); a.download = name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
+function planFoodImport(rawItems, existing){
+  const bad = m=>{throw new Error(m);}, incomingIds=new Set(), usedTargets=new Set();
+  const items=rawItems.map(raw=>{
+    const item=Store.validateFood(raw,bad), hasId=typeof raw.id==='string' && !!raw.id.trim();
+    if (hasId && incomingIds.has(item.id)) bad('インポートファイルに同じ食品IDが複数あります');
+    if (hasId) incomingIds.add(item.id);
+    return {item,hasId};
+  });
+  const plan=items.map(({item,hasId})=>{
+    const byId=hasId ? existing.filter(f=>f.id===item.id) : [];
+    if (byId.length>1) bad('既存マスタの食品IDが重複しています。先に重複を確認してください');
+    let target=byId[0];
+    if (!target) {
+      const byName=existing.filter(f=>f.name===item.name);
+      if (byName.length>1) bad('同名の既存マスタが複数あるため、名前で特定できません: '+item.name);
+      target=byName[0];
+    }
+    if (target && usedTargets.has(target.id)) bad('複数のインポート項目が同じマスタに対応しています: '+item.name);
+    if (target) usedTargets.add(target.id);
+    return {item, target};
+  });
+  return {plan, updated:plan.filter(x=>x.target).length, added:plan.filter(x=>!x.target).length};
+}
 /* CSV: 1行目はヘッダー、数値は素の数値、テキストは引用符でエスケープ */
 const Csv = {
   cell(v, text){
@@ -2073,9 +2096,9 @@ document.addEventListener('change', e => {
   if (t.dataset.act==='hv-autosync') { run(t); return; }
   if (t.id==='foodfile') readFile(t, o => {
     if (!o || !Array.isArray(o.foods)) throw new Error('マスタJSONの形式が不正です');
-    const items = o.foods.map(f => Store.validateFood(f, m=>{throw new Error(m);}));
-    if (!confirm(`${items.length}件を読み込みます。同名の項目は上書き、それ以外は追加します。よろしいですか？`)) return;
-    items.forEach(it => { const i = Store.data.foods.findIndex(f=>f.name===it.name); if (i>=0) Store.data.foods[i] = {...it, id:Store.data.foods[i].id}; else Store.data.foods.push({...it, id:Store.uid()}); });
+    const {plan,updated,added}=planFoodImport(o.foods,Store.data.foods);
+    if (!confirm(`マスタを読み込みます（更新 ${updated}件・追加 ${added}件）。食品ID、次に名前で照合します。更新対象の内容はファイルの値で上書きされます。よろしいですか？`)) return;
+    plan.forEach(({item,target}) => { const i = target ? Store.data.foods.findIndex(f=>f.id===target.id) : -1; if (i>=0) Store.data.foods[i] = {...item, id:target.id}; else Store.data.foods.push(item); });
     persist(); render(); toast('インポートしました');
   });
   if (t.id==='allfile') readFile(t, o => {
