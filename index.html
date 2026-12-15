@@ -221,7 +221,8 @@ const Calc = (() => {
     out.pal = pal; out.bmr = b; out.daily = b*pal;
     out.total = out.daily + out.exercise;
     out.diff = intake - out.total;
-    if (!day.mealsComplete) out.status = meals.length ? 'provisional' : 'unrecorded';
+    // 旧データの明示的な「0件で完了」だけは0kcalとして保持する。
+    if (!meals.length && !day.mealsComplete) out.status = 'unrecorded';
     else out.status = Math.abs(out.diff) <= cond.tol ? 'maintain' : (out.diff>0 ? 'over' : 'under');
     return out;
   }
@@ -252,7 +253,7 @@ const Calc = (() => {
     is('差分>許容幅 → over', b.status, 'over');
     is('摂取1800 → under', dayBalance('2026-01-01',{mealsComplete:true,meals:[{kcal:1800}],workouts:[]},cond).status, 'under');
     is('差分が許容幅内 → maintain', dayBalance('2026-01-01',{mealsComplete:true,meals:[{kcal:1978}],workouts:[]},cond).status, 'maintain');
-    is('未完了+記録あり → provisional', dayBalance('2026-01-01',{mealsComplete:false,meals:[{kcal:500}],workouts:[]},cond).status, 'provisional');
+    is('旧未完了でも食事記録あり → 集計対象', dayBalance('2026-01-01',{mealsComplete:false,meals:[{kcal:500}],workouts:[]},cond).status, 'under');
     is('未完了+記録なし → unrecorded（0kcalと断定しない）', dayBalance('2026-01-01',{mealsComplete:false,meals:[],workouts:[]},cond).status, 'unrecorded');
     is('完了+記録なし → 摂取0として判定(under)', dayBalance('2026-01-01',{mealsComplete:true,meals:[],workouts:[]},cond).status, 'under');
     is('体重なし → insufficient', dayBalance('2026-01-01',base,{...cond,weightKg:null}).status, 'insufficient');
@@ -826,7 +827,7 @@ function viewDash(){
       ${help(`差分 = 摂取 − 推定総消費。±${fmt(cond.tol)}kcal 以内は「ほぼ維持」です。${b.status==='provisional'?'食事記録が未完了のため暫定値です。':''}`,'収支について')}`;
   }
   const rows = b.status==='insufficient' ? '' : `
-    <div class="tiles"><div class="tile"><span>摂取${Store.getDay(d).mealsComplete?'':'（記録中）'}</span><b>${fmt(b.intake)}</b><small>kcal</small></div><div class="tile"><span>推定総消費</span><b>${fmt(b.total)}</b><small>kcal</small></div></div>
+    <div class="tiles"><div class="tile"><span>摂取</span><b>${fmt(b.intake)}</b><small>kcal</small></div><div class="tile"><span>推定総消費</span><b>${fmt(b.total)}</b><small>kcal</small></div></div>
     <h3>消費の内訳</h3>
     <table>
       <tr><td>推定基礎代謝 (BMR)</td><td class="n">${fmt(b.bmr)} kcal</td></tr>
@@ -842,7 +843,7 @@ function viewDash(){
     <div class="card"><h2>推移</h2>
       <div class="seg">${[['chart','グラフ'],['cal','カレンダー']].map(([k,l])=>`<button data-act="dview" data-id="${k}" class="${ui.dview===k?'on':''}">${l}</button>`).join('')}</div>
       ${ui.dview==='cal' ? calendar() : `<h3>直近7日間</h3>${chart()}
-      ${help('棒は差分（上=オーバー、下=アンダー）。破線は暫定、「—」は未記録・情報不足です。','グラフの見方')}`}</div>
+      ${help('棒は差分（上=オーバー、下=アンダー）。「—」は未記録・情報不足です。','グラフの見方')}`}</div>
     ${viewAnalysis()}`;
 }
 const SHORT = {over:'オーバー',under:'アンダー',maintain:'維持',provisional:'暫定',unrecorded:'未記録',insufficient:'情報不足'};
@@ -859,7 +860,7 @@ function anBalance(){
     return `<tr><td>直近${n}日<div class="small">判定済み ${j.length}日</div></td><td class="n">${j.length?sgn(sum)+' kcal':'—'}</td><td class="n">${j.length?(sum>0?'+':sum<0?'−':'±')+fmt(Math.abs(sum)/7200,2)+' kg':'—'}</td></tr>`;
   }).join('');
   return `<table><tr><th>期間（${esc(dlabel(ui.date))}まで）</th><th class="n">累積差分</th><th class="n">体脂肪換算</th></tr>${rows}</table>
-    ${help('食事記録完了の日だけを合算。体脂肪換算は7,200kcal≈1kgの目安で、実際の体重変化とは一致しません。','集計について')}`;
+    ${help('食事を記録した日を合算します。入力途中の日も含まれます。体脂肪換算は7,200kcal≈1kgの目安です。','集計について')}`;
 }
 function anWeight(){
   const N = 30, days = []; for (let i=N-1;i>=0;i--) days.push(Calc.addDays(ui.date,-i));
@@ -904,7 +905,7 @@ function stats(bs){
   const j = bs.filter(b=>['over','under','maintain'].includes(b.status));
   const cnt = s => bs.filter(b=>b.status===s).length;
   const avg = j.length ? j.reduce((s,b)=>s+b.diff,0)/j.length : null;
-  return `<div class="stats"><div><span>平均差分（完了日）</span><b>${avg==null?'—':sgn(avg)}</b></div><div><span>オーバー</span><b>${cnt('over')}日</b></div><div><span>維持</span><b>${cnt('maintain')}日</b></div><div><span>アンダー</span><b>${cnt('under')}日</b></div></div>`;
+  return `<div class="stats"><div><span>平均差分（記録日）</span><b>${avg==null?'—':sgn(avg)}</b></div><div><span>オーバー</span><b>${cnt('over')}日</b></div><div><span>維持</span><b>${cnt('maintain')}日</b></div><div><span>アンダー</span><b>${cnt('under')}日</b></div></div>`;
 }
 function chart(){
   const n = ui.range, today = Calc.today(), days = []; for (let i=n-1;i>=0;i--) days.push(Calc.addDays(today,-i));
@@ -957,13 +958,11 @@ function viewDaily(){
   return `${dateBar()}
   <div class="card"><h2>体重・食事記録の状態</h2>
     <label>この日の体重 (kg)${w&&w.date!==d?`（未入力のため ${esc(w.date)} の値を使用）`:''}</label>
-    <div class="row"><input type="number" inputmode="decimal" step="0.1" id="wt" value="${Store.data.weights[d]??''}" placeholder="${w?fmt(w.kg,1):'例: 体重を入力'}"><button data-act="save-weight">体重を保存</button></div>
-    <div class="opt"><input type="checkbox" id="complete" data-act="toggle-complete" ${day.mealsComplete?'checked':''}><label for="complete">この日の食事記録を完了</label></div>
+    <input type="number" inputmode="decimal" step="0.1" min="20" max="300" id="wt" value="${Store.data.weights[d]??''}" placeholder="${w?fmt(w.kg,1):'例: 体重を入力'}" aria-describedby="weight-status"><div id="weight-status" class="small" role="status"></div>
     <div class="small">摂取 ${fmt(b.intake)} kcal / ${b.status==='insufficient'?'判定に必要な情報が不足':STATUS[b.status].t}${b.diff!=null?'（差分 '+sgn(b.diff)+'）':''}</div>
   </div>
 
   <div class="card"><h2>食事</h2>
-    <div class="btns" style="margin:0 0 6px"><button data-act="copy-prev">前日(${esc(dlabel(Calc.addDays(d,-1)))})の食事をコピー</button></div>
     <h3>${mf.editId?'食事を編集':'食事を追加'}</h3>
     <label>食事区分</label><select data-f="mform.meal">${Calc.MEALS.map(m=>`<option value="${m.id}" ${mf.meal===m.id?'selected':''}>${m.label}</option>`).join('')}</select>
     <label>食品・メニュー</label><select data-f="mform.foodId" data-rerender>
@@ -1331,11 +1330,11 @@ function buildReport(){
   const STX = {over:'オーバー',under:'アンダー',maintain:'ほぼ維持',provisional:'暫定',unrecorded:'未記録',insufficient:'情報不足'};
   let h = `<div class="rbar"><button class="pri" data-act="rep-print">PDF保存・印刷</button><button data-act="rep-close">閉じる</button></div>
     <h1>カロリー収支サマリー</h1><div class="small">期間: ${from} ～ ${to}（${dates.length}日）・作成日: ${Calc.today()}</div>
-    <div class="note">消費カロリーと収支は推定値であり、実測値ではありません。差分＝摂取−推定総消費（正=オーバー、負=アンダー）。平均・累積は「食事記録完了」の日（判定済み）のみを対象とし、未記録・暫定の日は除外しています。</div>
+    <div class="note">消費カロリーと収支は推定値です。差分＝摂取−推定総消費。平均・累積には食事を記録した日を含み、入力途中の日も含まれます。</div>
     <h2>総括</h2><div class="kv">${kv('判定済み日数', n+'日')}${kv('オーバー / 維持 / アンダー', `${cnt('over')} / ${cnt('maintain')} / ${cnt('under')}日`)}
     ${kv('平均摂取', n?fmt(avg(r=>r.b.intake))+' kcal':'—')}${kv('平均推定総消費', n?fmt(avg(r=>r.b.total))+' kcal':'—')}
     ${kv('平均差分', n?sgn(avg(r=>r.b.diff))+' kcal':'—')}${kv('累積差分', n?sgn(j.reduce((s,r)=>s+r.b.diff,0))+' kcal':'—')}
-    ${kv('暫定の日 / 記録なしの日', `${cnt('provisional')} / ${empty}日`)}${kv('情報不足の日', cnt('insufficient')+'日')}
+    ${kv('記録なしの日', `${empty}日`)}${kv('情報不足の日', cnt('insufficient')+'日')}
     ${kv('筋トレ', `${sessions}回 / ${fmt(mins)}分 / 追加消費合計 ${fmt(wk)} kcal`)}
     ${rep.body && ws.length ? kv('体重（期間内の記録）', `${fmt(Store.data.weights[ws[0]],1)} kg (${ws[0]}) → ${fmt(Store.data.weights[ws[ws.length-1]],1)} kg (${ws[ws.length-1]})`) : ''}</div>
     ${pfcSummary}
@@ -1344,10 +1343,10 @@ function buildReport(){
     ${kv('基礎代謝', 'Mifflin-St Jeor式')}${kv('筋トレ消費', '(MET−1)×体重×時間（Compendium 2024）、手入力あれば優先')}</div>
     <h2>日別データ</h2><div class="tw"><table><tr><th>日付</th>${rep.body?'<th class="n">体重</th>':''}<th class="n">摂取</th><th class="n hm">基礎代謝</th><th class="n hm">日常活動込</th><th class="n">筋トレ</th><th class="n">総消費</th><th class="n">差分</th><th>判定</th></tr>
     ${rows.map(r=>{ const b=r.b, ok=b.status!=='insufficient'; return `<tr><td>${esc(dshort(r.d))}</td>${rep.body?`<td class="n">${r.cond.weightKg?fmt(r.cond.weightKg,1):'—'}</td>`:''}<td class="n">${b.mealCount||r.day.mealsComplete?fmt(b.intake):'—'}</td><td class="n hm">${ok?fmt(b.bmr):'—'}</td><td class="n hm">${ok?fmt(b.daily):'—'}</td><td class="n">${ok?fmt(b.exercise):'—'}</td><td class="n">${ok?fmt(b.total):'—'}</td><td class="n">${b.diff!=null&&b.status!=='unrecorded'?sgn(b.diff):'—'}</td><td>${STX[b.status]}</td></tr>`; }).join('')}</table></div>
-    <div class="small">単位: kcal。「—」は値なし（0ではありません）。暫定=食事記録が未完了で確定していない日。記録のない日は表から省略しています。</div>`;
+    <div class="small">単位: kcal。「—」は値なし（0ではありません）。記録のない日は表から省略しています。</div>`;
   if (rep.detail) {
     const dd = rows.filter(r=>r.day.meals.length||r.day.workouts.length);
-    h += `<h2>食事・筋トレの詳細</h2>` + (dd.length ? dd.map(r => `<div class="dd"><b>${esc(dlabel(r.d))}</b>${r.day.mealsComplete?'':'（食事記録未完了）'}<br>
+    h += `<h2>食事・筋トレの詳細</h2>` + (dd.length ? dd.map(r => `<div class="dd"><b>${esc(dlabel(r.d))}</b><br>
       ${Calc.MEALS.map(m=>{ const it = r.day.meals.filter(x=>x.meal===m.id); return it.length ? `${m.label}: ${it.map(x=>`${esc(x.name)}${x.foodId?' '+fmt(x.amount,2)+esc(x.unit):''} ${fmt(x.kcal)}kcal`).join('、')}<br>` : ''; }).join('')}
       ${r.day.workouts.map(w=>`筋トレ: ${esc(w.title||'(名称なし)')} ${fmt(w.durationMin)}分 強度${esc((Calc.INTENSITY.find(i=>i.id===w.intensity)||{}).label||'')} 消費${fmt(Calc.workoutKcal(w,r.cond.weightKg).kcal)}kcal${w.exercises.length?'（'+w.exercises.map(e=>`${esc(e.name)} ${e.weightKg}kg×${e.reps}×${e.sets}`).join('、')+'）':''}<br>`).join('')}</div>`).join('') : '<div class="small">記録なし</div>');
   }
@@ -1701,12 +1700,12 @@ const Csv = {
   dates(){ return [...new Set([...Object.keys(Store.data.days), ...Object.keys(Store.data.weights)])].sort(); },
   daily(){
     const head = [['date'],['weight_kg'],['weight_source_date'],['height_cm'],['sex'],['age'],['activity_level'],['activity_factor'],['tolerance_kcal'],['conditions_locked'],
-      ['bmr_kcal'],['daily_expenditure_kcal'],['workout_kcal'],['total_expenditure_kcal'],['intake_kcal'],['balance_kcal'],['status'],['meals_complete'],['meal_count'],['workout_count']];
+      ['bmr_kcal'],['daily_expenditure_kcal'],['workout_kcal'],['total_expenditure_kcal'],['intake_kcal'],['balance_kcal'],['status'],['meals_complete'],['meal_count'],['workout_count'],['meals_recorded']];
     const rows = Csv.dates().map(d => {
       const day = Store.getDay(d), {cond, locked} = Store.condFor(d), b = Calc.dayBalance(d, day, cond), w = Store.weightFor(d);
       const age = cond.birthDate ? Calc.ageOn(cond.birthDate, d) : null;
       return [d, cond.weightKg, locked ? (Store.data.weights[d]!=null?d:null) : (w?w.date:null), cond.heightCm, cond.sex||null, age, cond.activityId||null, b.pal??null, cond.tol, locked?1:0,
-        b.bmr, b.daily, b.exercise, b.total, b.intake, b.diff, b.status, day.mealsComplete?1:0, day.meals.length, day.workouts.length];
+        b.bmr, b.daily, b.exercise, b.total, b.intake, b.diff, b.status, day.mealsComplete?1:0, day.meals.length, day.workouts.length, day.meals.length||day.mealsComplete?1:0];
     });
     return Csv.build(head, rows);
   },
@@ -1757,25 +1756,6 @@ const actions = {
   'cal-prev'(){ const [y,m]=ui.calMonth.split('-').map(Number); const d=new Date(y,m-2,1); ui.calMonth=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); },
   'cal-next'(){ const [y,m]=ui.calMonth.split('-').map(Number); const d=new Date(y,m,1); ui.calMonth=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); },
   'date-prev'(){ ui.date = Calc.addDays(ui.date,-1); }, 'date-next'(){ ui.date = Calc.addDays(ui.date,1); }, today(){ ui.date = Calc.today(); },
-  'save-weight'(){
-    const v = document.getElementById('wt').value, d = ui.date;
-    if (v==='') { delete Store.data.weights[d]; }
-    else { const n = posNum(v,'体重',{min:20,max:300}); Store.data.weights[d] = n; }
-    const day = Store.data.days[d]; if (day) { day.cond = null; Store.lockCond(d); }
-    persist(); toast('体重を保存しました');
-  },
-  'toggle-complete'(el){
-    const d = ui.date, want = el.checked;
-    if (want && !Store.getDay(d).meals.length && !confirm('食事が0件です。摂取0kcalとして確定しますか？')) { el.checked=false; return; }
-    Store.lockCond(d); Store.mutDay(d).mealsComplete = want; persist();
-  },
-  'copy-prev'(){
-    const d = ui.date, prev = Store.getDay(Calc.addDays(d,-1));
-    if (!prev.meals.length) throw new Error('前日の食事記録がありません');
-    if (Store.getDay(d).meals.length && !confirm('この日の既存の食事に追加でコピーします。よろしいですか？')) return;
-    Store.lockCond(d); const day = Store.mutDay(d);
-    prev.meals.forEach(m => day.meals.push({...m, id:Store.uid()})); persist(); toast(prev.meals.length+'件コピーしました');
-  },
   'meal-save'(){
     const mf = ui.mform, d = ui.date, food = Store.data.foods.find(f=>f.id===mf.foodId);
     let e;
@@ -1805,7 +1785,7 @@ const actions = {
     const m = Store.getDay(ui.date).meals.find(x=>x.id===el.dataset.id), food = Store.data.foods.find(f=>f.id===m.foodId);
     ui.mform = {meal:m.meal, foodId:food?food.id:'', mode:'amount', amount:food?m.amount:'', manualName:m.name, manualKcal:m.kcal, manualProtein:m.protein??'', manualFat:m.fat??'', manualCarbs:m.carbs??'', note:m.note, editId:m.id};
   },
-  'meal-del'(el){ if(!confirm('この食事記録を削除しますか？')) return; const day = Store.mutDay(ui.date); day.meals = day.meals.filter(x=>x.id!==el.dataset.id); persist(); },
+  'meal-del'(el){ if(!confirm('この食事記録を削除しますか？')) return; const day = Store.mutDay(ui.date); day.meals = day.meals.filter(x=>x.id!==el.dataset.id); if (!day.meals.length) day.mealsComplete=false; persist(); },
   'meal-cancel'(){ ui.mform = newMform(); },
   'meal-to-master'(el){
     const day = Store.mutDay(ui.date), m = day.meals.find(x=>x.id===el.dataset.id), foods = Store.data.foods;
@@ -2027,9 +2007,23 @@ function run(el){
     if (r !== 'noRender') render();
   } catch(err){ toast(err.message, true); render(); }
 }
+function saveWeightInput(input, allowClear=false){
+  const status = document.getElementById('weight-status'), value = input.value;
+  if (input.validity.badInput || (value!=='' && (!Number.isFinite(+value) || +value<20 || +value>300))) {
+    if (status) status.textContent = '体重は20〜300kgで入力してください。';
+    return;
+  }
+  if (value==='' && !allowClear) { if (status) status.textContent = ''; return; }
+  const date = ui.date, old = Store.data.weights[date], next = value==='' ? undefined : +value;
+  if (old===next) { if (status) status.textContent = next===undefined ? '' : '自動保存済み'; return; }
+  if (next===undefined) delete Store.data.weights[date]; else Store.data.weights[date]=next;
+  const day = Store.data.days[date]; if (day) { day.cond=null; Store.lockCond(date); }
+  if (status) status.textContent = Store.save() ? (next===undefined?'体重を削除しました':'自動保存済み') : '保存できません。バックアップを取ってください。';
+}
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.dataset.act==='toggle-complete' || t.dataset.act==='hv-autosync') { run(t); return; }
+  if (t.id==='wt') { saveWeightInput(t, true); return; }
+  if (t.dataset.act==='hv-autosync') { run(t); return; }
   if (t.id==='foodfile') readFile(t, o => {
     if (!o || !Array.isArray(o.foods)) throw new Error('マスタJSONの形式が不正です');
     const items = o.foods.map(f => Store.validateFood(f, m=>{throw new Error(m);}));
@@ -2050,7 +2044,8 @@ document.addEventListener('change', e => {
   else if (t.dataset.f && t.dataset.rerender!==undefined) { setPath(t.dataset.f, t.type==='checkbox' ? t.checked : t.value); if (t.dataset.f==='mform.foodId') { ui.mform.amount=''; ui.mform.mode='amount'; } render(); }
 });
 document.addEventListener('input', e => {
-  const t = e.target; if (!t.dataset.f || t.dataset.f==='date' || t.dataset.rerender!==undefined) return;
+  const t = e.target; if (t.id==='wt') { saveWeightInput(t); return; }
+  if (!t.dataset.f || t.dataset.f==='date' || t.dataset.rerender!==undefined) return;
   setPath(t.dataset.f, t.type==='checkbox' ? t.checked : t.value); if (t.dataset.f.startsWith('mform.')) updatePreview();
 });
 
