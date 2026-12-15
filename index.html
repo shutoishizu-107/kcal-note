@@ -116,6 +116,27 @@ button:disabled{opacity:.4;cursor:not-allowed}
   tr{break-inside:avoid}
   #report .hm{display:table-cell!important}
 }
+/* 2026 visual refresh: calm, data-forward wellness dashboard */
+:root{--bg:#edf3ef;--card:rgba(255,255,255,.88);--tx:#17231c;--sub:#68756d;--line:#dbe5de;--pri:#0d6b4d;--pri-bg:#137a58;--over:#bc4d25;--under:#1671a9;--ok:#16845b;--warn:#a86e13;--shadow:0 12px 34px rgba(27,59,43,.08)}
+body{background:radial-gradient(circle at 8% -10%,#d5f2df 0,transparent 31rem),radial-gradient(circle at 100% 15%,#e3eee7 0,transparent 25rem),var(--bg);font-family:Inter,-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI",sans-serif;letter-spacing:.01em}
+main{max-width:780px;padding:calc(22px + env(safe-area-inset-top)) 18px 20px}
+h2{font-size:1.08rem;letter-spacing:.01em;margin:0 0 .9rem;display:flex;align-items:center;gap:.55rem}
+h2::before{content:"";display:block;width:8px;height:8px;border-radius:50%;background:var(--pri-bg);box-shadow:0 0 0 5px #dff3e7}
+h3{font-size:.92rem;margin:1rem 0 .5rem;color:#315044}
+.card{border:1px solid rgba(255,255,255,.95);border-radius:20px;padding:18px;margin-bottom:14px;box-shadow:var(--shadow);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+input,select,textarea{border:1px solid transparent;border-radius:12px;background:#f2f6f3;padding:11px 12px;transition:border-color .18s,box-shadow .18s,background .18s}
+input:hover,select:hover,textarea:hover{background:#f7faf8}input:focus,select:focus,textarea:focus{outline:0;border-color:#58ad89;box-shadow:0 0 0 3px rgba(19,122,88,.14);background:#fff}
+button{border-radius:12px;background:#e3f3e9;color:var(--pri);padding:10px 14px;transition:transform .16s,box-shadow .16s,background .16s}button:hover{transform:translateY(-1px);box-shadow:0 5px 14px rgba(13,107,77,.12)}button.pri{background:linear-gradient(135deg,#0c674a,#18835d);box-shadow:0 6px 14px rgba(13,107,77,.2)}button.pri:hover{box-shadow:0 9px 18px rgba(13,107,77,.27)}
+nav{left:50%;right:auto;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(680px,calc(100% - 28px));border:1px solid rgba(255,255,255,.8);border-radius:18px;background:rgba(250,253,251,.82);box-shadow:0 12px 36px rgba(24,52,39,.16);padding:5px;gap:2px}
+nav button{border-radius:13px;padding:8px 4px;color:#718078;font-size:.7rem;line-height:1.25}nav button::before{display:block;font-size:1.1rem;line-height:1.2;margin-bottom:2px;font-weight:400}nav button[data-id="dash"]::before{content:"◉"}nav button[data-id="daily"]::before{content:"＋"}nav button[data-id="master"]::before{content:"▦"}nav button[data-id="settings"]::before{content:"⚙"}nav button.on{background:#dff3e7;color:var(--pri);font-weight:700}
+.datebar{gap:8px;margin-bottom:14px}.datebar button{padding:9px 12px}.datebar input{background:rgba(255,255,255,.72)}
+.badge{padding:4px 11px;border-width:1px;background:#fff}.big{font-size:clamp(2.35rem,9vw,3.5rem);letter-spacing:-.055em;margin:.35rem 0;font-variant-numeric:tabular-nums}.small{color:var(--sub);line-height:1.55}
+.tiles{gap:10px;margin:16px 0 6px}.tile,.stats div{background:linear-gradient(145deg,#f5faf6,#eaf3ed);border:1px solid #e4eee7;border-radius:15px}.tile{padding:12px 14px}.tile b{font-variant-numeric:tabular-nums;letter-spacing:-.04em}.pfc-tiles .tile{border-radius:12px}
+table{border-collapse:separate;border-spacing:0}td,th{border-color:var(--line)}tr:last-child td{border-bottom:0}.note{background:#fff8e8;border:1px solid #f7e8be;border-radius:13px;padding:10px 12px}.err{background:#fff0ef;border-color:#f7c8c4}.item{padding:11px 0;border-color:var(--line)}.item:first-of-type{padding-top:2px}.item .acts{gap:6px}.tag{background:#edf2ee;color:#496056}.tag.ok{background:#ddf3e6;color:#126242}.tag.warn{background:#fff1d5}
+.seg{background:#edf2ee;border-radius:13px;padding:3px}.seg button{border-radius:10px}.seg button.on{background:#fff;color:var(--pri);box-shadow:0 3px 10px rgba(31,67,47,.1)}
+.stats{gap:8px}.stats div{padding:9px 5px}.stats b{font-variant-numeric:tabular-nums}.chart{gap:5px;padding:4px 0 9px}.col{border-radius:12px}.col.sel{background:#e1f4e8;box-shadow:inset 0 0 0 1.5px #4cae83}.bars{height:164px}.bar{border-radius:7px 7px 2px 2px}.cc{background:#f4f8f5;border:1px solid #e7efe9;border-radius:11px}.cc.empty{border-color:transparent}.cc.sel{box-shadow:inset 0 0 0 2px #42a57b}.bg-over{background:#fff0e9}.bg-under{background:#e9f5fb}.bg-maintain{background:#e5f6eb}.bg-prov{background:#fff8e9}
+#toast{background:#19382b;border:1px solid rgba(255,255,255,.14);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.2);bottom:calc(94px + env(safe-area-inset-bottom))}
+@media (max-width:480px){main{padding-left:12px;padding-right:12px}.card{padding:15px;border-radius:17px}nav{width:calc(100% - 20px);bottom:calc(8px + env(safe-area-inset-bottom))}body{padding-bottom:calc(90px + env(safe-area-inset-bottom))}.big{font-size:2.5rem}.cc{min-height:58px}}
 </style>
 </head>
 <body>
@@ -310,7 +331,7 @@ const Store = (() => {
   function validateFood(f, bad){
     if (!f || typeof f.name!=='string' || !f.name.trim() || !isNum(f.baseAmount,1e-9,100000) || !isNum(f.kcal,0,100000)) bad('マスタ項目が不正です');
     const macro = k => f[k]==null?null:(isNum(f[k],0,100000)?f[k]:bad('PFCが不正です'));
-    return {id:str(f.id,40)||uid(), name:str(f.name,100).trim(), baseAmount:f.baseAmount, unit:str(f.unit,20), kcal:f.kcal, protein:macro('protein'), fat:macro('fat'), carbs:macro('carbs'), note:str(f.note,500)};
+    return {id:str(f.id,40)||uid(), name:str(f.name,100).trim(), category:str(f.category,40), subcategory:str(f.subcategory,80), baseAmount:f.baseAmount, unit:str(f.unit,20), kcal:f.kcal, protein:macro('protein'), fat:macro('fat'), carbs:macro('carbs'), note:str(f.note,500)};
   }
 
   const validTz = tz => { try { new Intl.DateTimeFormat('en-CA', {timeZone:tz}); return typeof tz==='string' && tz.length<=60; } catch(e){ return false; } };
@@ -778,7 +799,7 @@ const dlabel = s => { const d = Calc.parseDate(s); return `${d.getMonth()+1}/${d
 const ui = {tab:'dash', date:Calc.today(), mview:'food', exq:'', exfilter:'all', exform:null, exImport:null, exmap:null, exmapq:'', dview:'chart', aview:'bal', lift:'', rep:{period:'30', detail:true, body:true}, range:7, calMonth:null, calFor:null, mform:null, wform:null, fform:null};
 const newMform = () => ({meal:'breakfast', foodId:'', mode:'amount', amount:'', manualName:'', manualKcal:'', manualProtein:'', manualFat:'', manualCarbs:'', note:'', editId:null});
 const newWform = () => ({editId:null, title:'', durationMin:'', intensity:'moderate', kcalOverride:'', note:'', exercises:[{name:'',weightKg:'',reps:'',sets:''}], source:'manual', externalId:null, importedAt:null});
-const newFform = () => ({editId:null, name:'', baseAmount:'', unit:'g', kcal:'', protein:'', fat:'', carbs:'', note:''});
+const newFform = () => ({editId:null, category:'supermarket', subcategory:'', name:'', baseAmount:'', unit:'g', kcal:'', protein:'', fat:'', carbs:'', note:'', applyHistory:false, applyFrom:''});
 ui.mform = newMform(); ui.wform = newWform(); ui.fform = newFform();
 
 let toastT;
@@ -923,7 +944,7 @@ function viewDaily(){
   const byMeal = Calc.MEALS.map(m => {
     const items = day.meals.filter(x=>x.meal===m.id), sum = items.reduce((s,x)=>s+x.kcal,0);
     return `<h3>${m.label}　<span class="small">${fmt(sum)} kcal</span></h3>` + (items.length ? items.map(x=>`
-      <div class="item"><div>${esc(x.name)}${x.foodId?` <span class="small">${fmt(x.amount,2)}${esc(x.unit)}</span>`:''}<br><span class="small">${fmt(x.kcal)} kcal${x.note?' ・ '+esc(x.note):''}</span></div>
+      <div class="item"><div>${esc(x.name)}${x.foodId?` <span class="small">${fmt(x.amount,2)}${esc(x.unit)}</span>`:''}<br><span class="small">${fmt(x.kcal)} kcal${x.protein!=null&&x.fat!=null&&x.carbs!=null?` ・ P${fmt(x.protein,1)} F${fmt(x.fat,1)} C${fmt(x.carbs,1)}g`:' ・ PFC未入力'}${x.note?' ・ '+esc(x.note):''}</span></div>
       <div class="acts">${Store.data.foods.some(f=>f.id===x.foodId)?'':`<button class="sm" data-act="meal-to-master" data-id="${x.id}">マスタ登録</button>`}<button class="sm" data-act="meal-edit" data-id="${x.id}">編集</button><button class="sm danger" data-act="meal-del" data-id="${x.id}">削除</button></div></div>`).join('') : '<div class="small">記録なし</div>');
   }).join('');
 
@@ -945,7 +966,7 @@ function viewDaily(){
     <h3>${mf.editId?'食事を編集':'食事を追加'}</h3>
     <label>食事区分</label><select data-f="mform.meal">${Calc.MEALS.map(m=>`<option value="${m.id}" ${mf.meal===m.id?'selected':''}>${m.label}</option>`).join('')}</select>
     <label>食品・メニュー</label><select data-f="mform.foodId" data-rerender>
-      <option value="">（マスタ未登録・直接入力）</option>${foods.map(f=>`<option value="${f.id}" ${mf.foodId===f.id?'selected':''}>${esc(f.name)}（${fmt(f.baseAmount,2)}${esc(f.unit)}=${fmt(f.kcal)}kcal）</option>`).join('')}</select>
+      <option value="">（マスタ未登録・直接入力）</option>${foodOptions(foods, mf.foodId)}</select>
     ${food ? `
       <div class="row"><div><label>入力方法</label><select data-f="mform.mode" data-rerender><option value="amount" ${mf.mode==='amount'?'selected':''}>量（${esc(food.unit)}）</option><option value="ratio" ${mf.mode==='ratio'?'selected':''}>倍率（×基準量）</option></select></div>
       <div><label>${mf.mode==='amount'?'量（'+esc(food.unit)+'）':'倍率（例: 1.5）'}</label><input type="number" inputmode="decimal" step="any" data-f="mform.amount" value="${esc(mf.amount)}" placeholder="${mf.mode==='amount'?fmt(food.baseAmount,2):'1'}"></div></div>`
@@ -1067,30 +1088,44 @@ function mapPanel(name){
     <label>Hevy種目を検索（英語名など）</label><input type="search" data-f="exmapq" data-rerender value="${esc(ui.exmapq)}" placeholder="例: bench press">${manual.map(row).join('')}</div>`;
 }
 
+const FOOD_CATEGORIES = [['restaurant','店舗'],['supermarket','スーパー'],['home','自炊・食材'],['other','その他']];
+const foodCategoryLabel = id => (FOOD_CATEGORIES.find(x=>x[0]===id)||['','未分類'])[1];
+function foodPath(f){ return [foodCategoryLabel(f.category), f.subcategory].filter(Boolean).join(' / '); }
+function foodOptions(foods, selected){
+  const groups = new Map();
+  foods.forEach(f => { const label = foodPath(f) || '未分類'; if (!groups.has(label)) groups.set(label, []); groups.get(label).push(f); });
+  return [...groups].sort((a,b)=>a[0].localeCompare(b[0],'ja')).map(([label,items]) => `<optgroup label="${esc(label)}">${items.sort((a,b)=>a.name.localeCompare(b.name,'ja')).map(f=>`<option value="${f.id}" ${selected===f.id?'selected':''}>${esc(f.name)}（${fmt(f.baseAmount,2)}${esc(f.unit)} / ${fmt(f.kcal)}kcal）</option>`).join('')}</optgroup>`).join('');
+}
 function viewFoods(){
-  const f = ui.fform, foods = Store.data.foods;
+  const f = ui.fform, foods = Store.data.foods, linked = f.editId ? [...Object.values(Store.data.days).flatMap(d=>d.meals)].filter(m=>m.foodId===f.editId).length : 0;
+  const grouped = new Map();
+  foods.forEach(x => { const path = foodPath(x) || '未分類'; if (!grouped.has(path)) grouped.set(path, []); grouped.get(path).push(x); });
   return `<div class="card"><h2>${f.editId?'マスタを編集':'マスタを追加'}</h2>
-    <label>食品・メニュー名</label><input data-f="fform.name" value="${esc(f.name)}" maxlength="100" placeholder="例: ごはん / いつもの朝食">
+    <div class="row"><div><label>分類</label><select data-f="fform.category" data-rerender><option value="">未分類</option>${FOOD_CATEGORIES.map(([id,label])=>`<option value="${id}" ${f.category===id?'selected':''}>${label}</option>`).join('')}</select></div><div><label>${f.category==='restaurant'?'店舗名':f.category==='supermarket'?'スーパー名':'グループ（任意）'}</label><input data-f="fform.subcategory" value="${esc(f.subcategory)}" maxlength="80" placeholder="${f.category==='restaurant'?'例: やよい軒':f.category==='supermarket'?'例: セブン-イレブン':'例: 朝食'}"></div></div>
+    <label>食品・メニュー名</label><input data-f="fform.name" value="${esc(f.name)}" maxlength="100" placeholder="例: サラダチキン / ねぎとろ丼">
     <div class="row"><div><label>基準量</label><input type="number" inputmode="decimal" step="any" data-f="fform.baseAmount" value="${esc(f.baseAmount)}"></div>
     <div><label>単位</label><input data-f="fform.unit" value="${esc(f.unit)}" list="units" maxlength="20"><datalist id="units"><option>g</option><option>個</option><option>杯</option><option>食</option><option>ml</option></datalist></div></div>
     <label>基準量あたりのカロリー (kcal)</label><input type="number" inputmode="decimal" step="any" data-f="fform.kcal" value="${esc(f.kcal)}">
     <div class="row"><div><label>たんぱく質 P (g)</label><input type="number" inputmode="decimal" step="any" data-f="fform.protein" value="${esc(f.protein)}"></div><div><label>脂質 F (g)</label><input type="number" inputmode="decimal" step="any" data-f="fform.fat" value="${esc(f.fat)}"></div><div><label>炭水化物 C (g)</label><input type="number" inputmode="decimal" step="any" data-f="fform.carbs" value="${esc(f.carbs)}"></div></div>
     <label>メモ（任意）</label><input data-f="fform.note" value="${esc(f.note)}" maxlength="200">
-    <div class="note">変更しても、すでに記録済みの食事のカロリーは変わりません（記録時の値を保存しています）。</div>
-    <div class="btns"><button class="pri" data-act="food-save">${f.editId?'更新':'追加'}</button>${f.editId?'<button data-act="food-cancel">キャンセル</button>':''}</div></div>
+    <div class="note">P・F・Cをすべて入力したメニューだけが、日別のPFCバランスに反映されます。商品ラベルや公式栄養成分をそのまま入力してください。</div>
+    ${f.editId?`<div class="opt"><input type="checkbox" id="food-apply-on-save" data-f="fform.applyHistory" data-rerender ${f.applyHistory?'checked':''}><label for="food-apply-on-save">保存と同時に、紐づく過去記録も更新する</label></div>${f.applyHistory?`<label>反映開始日（空欄なら全期間）</label><input type="date" data-f="fform.applyFrom" value="${esc(f.applyFrom)}">`:''}`:''}
+    <div class="btns"><button class="pri" data-act="food-save">${f.editId?'更新':'追加'}</button>${f.editId?'<button data-act="food-cancel">キャンセル</button>':''}</div>
+    ${f.editId?`<div class="note"><b>過去の記録に反映</b><br><span class="small">このマスタに紐づく ${linked} 件の記録を、現在のkcal・PFC・名称・単位で再計算します。空欄なら全期間、日付を指定するとその日以降だけを更新します。</span><div class="row"><input id="food-apply-from" type="date"><button data-act="food-apply-history" data-id="${f.editId}">過去記録へ反映</button></div></div>`:''}</div>
   <div class="card"><h2>登録済み（${foods.length}件）</h2>
-    ${foods.map(x=>`<div class="item"><div><b>${esc(x.name)}</b><br><span class="small">${fmt(x.baseAmount,2)}${esc(x.unit)} = ${fmt(x.kcal)} kcal ・ P${x.protein==null?'—':fmt(x.protein,1)} F${x.fat==null?'—':fmt(x.fat,1)} C${x.carbs==null?'—':fmt(x.carbs,1)}g${x.note?' ・ '+esc(x.note):''}</span></div>
+    ${[...grouped].sort((a,b)=>a[0].localeCompare(b[0],'ja')).map(([path,items])=>`<h3>${esc(path)} <span class="small">${items.length}件</span></h3>${items.sort((a,b)=>a.name.localeCompare(b.name,'ja')).map(x=>`<div class="item"><div><b>${esc(x.name)}</b><br><span class="small">${fmt(x.baseAmount,2)}${esc(x.unit)} = ${fmt(x.kcal)} kcal ・ P${x.protein==null?'—':fmt(x.protein,1)} F${x.fat==null?'—':fmt(x.fat,1)} C${x.carbs==null?'—':fmt(x.carbs,1)}g${x.note?' ・ '+esc(x.note):''}</span></div>
       <div class="acts"><button class="sm" data-act="food-edit" data-id="${x.id}">編集</button><button class="sm danger" data-act="food-del" data-id="${x.id}">削除</button></div></div>`).join('') || '<div class="small">未登録です</div>'}
+    `).join('') || '<div class="small">未登録です</div>'}
     <div class="btns"><button data-act="food-sample">参考サンプルを追加</button><button data-act="food-export">マスタをエクスポート</button><button data-act="food-import">マスタをインポート</button></div>
     <input type="file" id="foodfile" accept="application/json,.json" hidden>
     <div class="small">サンプルは日本食品標準成分表（八訂）等に基づく概算の<b>参考値</b>です。商品・調理法で異なるため、必ず実際の値に編集してください。</div></div>`;
 }
 const SAMPLE_FOODS = [
-  {name:'ごはん（炊飯後）', baseAmount:100, unit:'g', kcal:156, protein:2.5, fat:0.3, carbs:37.1, note:'参考値: 精白米めし'},
-  {name:'卵（M・約50g）', baseAmount:1, unit:'個', kcal:71, protein:6.2, fat:5.2, carbs:0.2, note:'参考値: 全卵生'},
-  {name:'牛乳', baseAmount:200, unit:'ml', kcal:134, protein:6.8, fat:7.6, carbs:9.8, note:'参考値: 普通牛乳'},
-  {name:'鶏むね肉（皮なし・生）', baseAmount:100, unit:'g', kcal:108, protein:22.3, fat:1.5, carbs:0, note:'参考値'},
-  {name:'いつもの朝食', baseAmount:1, unit:'食', kcal:500, note:'仮の値。実際のkcalに編集してください'}
+  {category:'home', subcategory:'主食', name:'ごはん（炊飯後）', baseAmount:100, unit:'g', kcal:156, protein:2.5, fat:0.3, carbs:37.1, note:'参考値: 精白米めし'},
+  {category:'supermarket', subcategory:'卵・乳製品', name:'卵（M・約50g）', baseAmount:1, unit:'個', kcal:71, protein:6.2, fat:5.2, carbs:0.2, note:'参考値: 全卵生'},
+  {category:'supermarket', subcategory:'乳製品', name:'牛乳', baseAmount:200, unit:'ml', kcal:134, protein:6.8, fat:7.6, carbs:9.8, note:'参考値: 普通牛乳'},
+  {category:'home', subcategory:'肉・魚', name:'鶏むね肉（皮なし・生）', baseAmount:100, unit:'g', kcal:108, protein:22.3, fat:1.5, carbs:0, note:'参考値'},
+  {category:'other', subcategory:'定番メニュー', name:'いつもの朝食', baseAmount:1, unit:'食', kcal:500, note:'仮の値。実際のkcal・PFCに編集してください'}
 ];
 
 /* ---------- 設定 ---------- */
@@ -1631,7 +1666,7 @@ const actions = {
   },
   'meal-edit'(el){
     const m = Store.getDay(ui.date).meals.find(x=>x.id===el.dataset.id), food = Store.data.foods.find(f=>f.id===m.foodId);
-    ui.mform = {meal:m.meal, foodId:food?food.id:'', mode:'amount', amount:food?m.amount:'', manualName:m.name, manualKcal:m.kcal, note:m.note, editId:m.id};
+    ui.mform = {meal:m.meal, foodId:food?food.id:'', mode:'amount', amount:food?m.amount:'', manualName:m.name, manualKcal:m.kcal, manualProtein:m.protein??'', manualFat:m.fat??'', manualCarbs:m.carbs??'', note:m.note, editId:m.id};
   },
   'meal-del'(el){ if(!confirm('この食事記録を削除しますか？')) return; const day = Store.mutDay(ui.date); day.meals = day.meals.filter(x=>x.id!==el.dataset.id); persist(); },
   'meal-cancel'(){ ui.mform = newMform(); },
@@ -1640,7 +1675,8 @@ const actions = {
     const dup = foods.find(f=>f.name===m.name);
     if (dup) { if (!confirm(`「${m.name}」は既にマスタにあります。このマスタに紐付けます（マスタは変更しません）。`)) return; m.foodId = dup.id; persist(); return; }
     const per = m.baseAmount ? m.baseKcal : m.kcal;
-    const item = {id:Store.uid(), name:m.name, baseAmount:m.baseAmount||1, unit:m.unit||'食', kcal:per, note:m.note||''};
+    const macro = v => v==null||!m.amount ? null : v*m.baseAmount/m.amount;
+    const item = {id:Store.uid(), name:m.name, baseAmount:m.baseAmount||1, unit:m.unit||'食', kcal:per, protein:macro(m.protein), fat:macro(m.fat), carbs:macro(m.carbs), note:m.note||''};
     foods.push(item); m.foodId = item.id; m.unit = item.unit; persist(); toast('マスタに登録しました（基準量 '+fmt(item.baseAmount,2)+item.unit+' = '+fmt(item.kcal)+'kcal）。マスタ画面で編集できます');
   },
   'ex-add'(){ ui.wform.exercises.push({name:'',weightKg:'',reps:'',sets:''}); },
@@ -1737,13 +1773,32 @@ const actions = {
   'food-save'(){
     const f = ui.fform;
     const opt = (v,n) => v===''?null:posNum(v,n,{max:100000});
-    const item = Store.validateFood({id:f.editId||Store.uid(), name:f.name, baseAmount:posNum(f.baseAmount,'基準量',{gt0:true,max:100000}), unit:f.unit.trim(), kcal:posNum(f.kcal,'カロリー',{max:100000}), protein:opt(f.protein,'たんぱく質'), fat:opt(f.fat,'脂質'), carbs:opt(f.carbs,'炭水化物'), note:f.note.trim()}, m=>{throw new Error(m);});
+    const item = Store.validateFood({id:f.editId||Store.uid(), category:f.category, subcategory:f.subcategory.trim(), name:f.name, baseAmount:posNum(f.baseAmount,'基準量',{gt0:true,max:100000}), unit:f.unit.trim(), kcal:posNum(f.kcal,'カロリー',{max:100000}), protein:opt(f.protein,'たんぱく質'), fat:opt(f.fat,'脂質'), carbs:opt(f.carbs,'炭水化物'), note:f.note.trim()}, m=>{throw new Error(m);});
     if (!item.name) throw new Error('名前を入力してください');
-    const foods = Store.data.foods;
+    const foods = Store.data.foods; let historyCount = null;
+    if (f.editId && f.applyHistory) {
+      const from = f.applyFrom || '0000-01-01';
+      if (f.applyFrom && !Calc.parseDate(f.applyFrom)) throw new Error('反映開始日が不正です');
+      const targets = Object.entries(Store.data.days).flatMap(([date, day]) => date>=from ? day.meals.filter(m=>m.foodId===item.id) : []);
+      if (targets.some(m=>m.unit!==item.unit)) throw new Error('過去の記録と単位が異なるため反映できません。単位を元に戻してください');
+      targets.forEach(m => { const ratio = m.amount / item.baseAmount; m.name=item.name; m.unit=item.unit; m.baseAmount=item.baseAmount; m.baseKcal=item.kcal; m.kcal=Calc.scaleKcal(item.kcal, item.baseAmount, m.amount); m.protein=item.protein==null?null:item.protein*ratio; m.fat=item.fat==null?null:item.fat*ratio; m.carbs=item.carbs==null?null:item.carbs*ratio; });
+      historyCount = targets.length;
+    }
     if (f.editId) foods[foods.findIndex(x=>x.id===f.editId)] = item; else foods.push(item);
-    ui.fform = newFform(); persist(); toast('保存しました');
+    ui.fform = newFform(); persist(); toast(historyCount==null ? '保存しました' : `保存し、${historyCount}件の過去記録にも反映しました`);
   },
-  'food-edit'(el){ const x = Store.data.foods.find(f=>f.id===el.dataset.id); ui.fform = {editId:x.id, name:x.name, baseAmount:x.baseAmount, unit:x.unit, kcal:x.kcal, protein:x.protein??'', fat:x.fat??'', carbs:x.carbs??'', note:x.note}; scrollTo(0,0); },
+  'food-edit'(el){ const x = Store.data.foods.find(f=>f.id===el.dataset.id); ui.fform = {editId:x.id, category:x.category||'', subcategory:x.subcategory||'', name:x.name, baseAmount:x.baseAmount, unit:x.unit, kcal:x.kcal, protein:x.protein??'', fat:x.fat??'', carbs:x.carbs??'', note:x.note, applyHistory:false, applyFrom:''}; scrollTo(0,0); },
+  'food-apply-history'(el){
+    const food = Store.data.foods.find(f=>f.id===el.dataset.id); if (!food) throw new Error('マスタ項目が見つかりません');
+    const from = document.getElementById('food-apply-from').value;
+    if (from && !Calc.parseDate(from)) throw new Error('開始日が不正です');
+    const targets = Object.entries(Store.data.days).flatMap(([date, day]) => date>= (from||'0000-01-01') ? day.meals.filter(m=>m.foodId===food.id).map(m=>({date,m})) : []);
+    if (!targets.length) throw new Error('反映する紐づき済み記録がありません');
+    if (targets.some(({m})=>m.unit!==food.unit)) throw new Error('過去の記録と単位が異なるため反映できません。単位を元に戻してください');
+    if (!confirm(`${from?from+'以降の':'全期間の'} ${targets.length}件を、現在の「${food.name}」の栄養値で再計算します。記録時点の値には戻せません。続けますか？`)) return;
+    targets.forEach(({m}) => { const ratio = m.amount / food.baseAmount; m.name=food.name; m.unit=food.unit; m.baseAmount=food.baseAmount; m.baseKcal=food.kcal; m.kcal=Calc.scaleKcal(food.kcal, food.baseAmount, m.amount); m.protein=food.protein==null?null:food.protein*ratio; m.fat=food.fat==null?null:food.fat*ratio; m.carbs=food.carbs==null?null:food.carbs*ratio; });
+    persist(); toast(targets.length+'件の過去記録に反映しました');
+  },
   'food-del'(el){ if(!confirm('このマスタを削除しますか？（過去の食事記録は変わりません）')) return; Store.data.foods = Store.data.foods.filter(f=>f.id!==el.dataset.id); persist(); },
   'food-cancel'(){ ui.fform = newFform(); },
   mview(el){ ui.mview = el.dataset.id; },
