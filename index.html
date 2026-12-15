@@ -138,6 +138,8 @@ table{border-collapse:separate;border-spacing:0}td,th{border-color:var(--line)}t
 #toast{background:#19382b;border:1px solid rgba(255,255,255,.14);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.2);bottom:calc(94px + env(safe-area-inset-bottom))}
 @media (max-width:480px){main{padding-left:12px;padding-right:12px}.card{padding:15px;border-radius:17px}nav{width:calc(100% - 20px);bottom:calc(8px + env(safe-area-inset-bottom))}body{padding-bottom:calc(90px + env(safe-area-inset-bottom))}.big{font-size:2.5rem}.cc{min-height:58px}}
 .help{margin:10px 0 2px}.help summary{display:inline-flex;align-items:center;gap:5px;color:var(--pri);font-size:.8rem;font-weight:600;list-style:none}.help summary::-webkit-details-marker{display:none}.help summary::before{content:"?";display:inline-grid;place-items:center;width:17px;height:17px;border:1px solid currentColor;border-radius:50%;font-size:.7rem}.help[open] summary{margin-bottom:6px}.help .small{padding:6px 0}
+.food-picker-open{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;background:#edf7f0;border:1px solid #d3e8d9;padding:14px}.food-picker-open strong{display:block;color:var(--tx);overflow-wrap:anywhere}.food-picker-open small{display:block;color:var(--sub);font-size:.75rem;font-weight:400}.food-picker-open .arrow{font-size:1.2rem;color:var(--pri)}
+.food-picker{position:fixed;inset:0;z-index:25;display:flex;flex-direction:column;background:#f5f9f6;overscroll-behavior:contain;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}.food-picker header{flex:none;padding:12px 16px;background:rgba(255,255,255,.96);border-bottom:1px solid var(--line)}.food-picker-top{display:flex;align-items:center;justify-content:space-between;gap:10px}.food-picker-top h2{margin:0;flex:1}.food-picker-top h2::before{display:none}.food-picker-top button{padding:8px 12px}.food-picker input{margin-top:12px;background:#f0f5f1}.food-picker-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 16px 28px}.food-picker-path{font-size:.78rem;color:var(--sub);margin:2px 0 10px;overflow-wrap:anywhere}.food-picker-list{display:grid;gap:8px}.food-picker-item{width:100%;min-height:58px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;background:#fff;border:1px solid #e1ebe3;border-radius:14px;padding:12px 14px;color:var(--tx);font-weight:600}.food-picker-item:hover{transform:none}.food-picker-item span:first-child{min-width:0;overflow-wrap:anywhere}.food-picker-item small{display:block;font-size:.75rem;font-weight:400;color:var(--sub);margin-top:3px}.food-picker-item .arrow{color:var(--pri);font-size:1.15rem}.food-picker-empty{text-align:center;color:var(--sub);padding:25px 8px}.food-picker-direct{margin-top:16px;width:100%}
 </style>
 </head>
 <body>
@@ -799,7 +801,7 @@ const WD = ['日','月','火','水','木','金','土'];
 const dlabel = s => { const d = Calc.parseDate(s); return `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`; };
 const help = (content, title='詳しく見る') => `<details class="help"><summary>${title}</summary><div class="small">${content}</div></details>`;
 
-const ui = {tab:'dash', date:Calc.today(), mview:'food', exq:'', exfilter:'all', exform:null, exImport:null, exmap:null, exmapq:'', dview:'chart', aview:'bal', lift:'', rep:{period:'30', detail:true, body:true}, range:7, calMonth:null, calFor:null, mform:null, wform:null, fform:null};
+const ui = {tab:'dash', date:Calc.today(), mview:'food', exq:'', exfilter:'all', exform:null, exImport:null, exmap:null, exmapq:'', dview:'chart', aview:'bal', lift:'', rep:{period:'30', detail:true, body:true}, range:7, calMonth:null, calFor:null, mform:null, wform:null, fform:null, foodPicker:null};
 const newMform = () => ({meal:'breakfast', foodId:'', mode:'amount', amount:'', manualName:'', manualKcal:'', manualProtein:'', manualFat:'', manualCarbs:'', note:'', editId:null});
 const newWform = () => ({editId:null, title:'', durationMin:'', intensity:'moderate', kcalOverride:'', note:'', exercises:[{name:'',weightKg:'',reps:'',sets:''}], source:'manual', externalId:null, importedAt:null});
 const newFform = () => ({editId:null, category:'supermarket', subcategory:'', name:'', baseAmount:'', unit:'g', kcal:'', protein:'', fat:'', carbs:'', note:'', applyHistory:false, applyFrom:''});
@@ -965,8 +967,8 @@ function viewDaily(){
   <div class="card"><h2>食事</h2>
     <h3>${mf.editId?'食事を編集':'食事を追加'}</h3>
     <label>食事区分</label><select data-f="mform.meal">${Calc.MEALS.map(m=>`<option value="${m.id}" ${mf.meal===m.id?'selected':''}>${m.label}</option>`).join('')}</select>
-    <label>食品・メニュー</label><select data-f="mform.foodId" data-rerender>
-      <option value="">（マスタ未登録・直接入力）</option>${foodOptions(foods, mf.foodId)}</select>
+    <label>食品・メニュー</label><button class="food-picker-open" data-act="food-picker-open" aria-haspopup="dialog"><span><strong>${food?esc(food.name):'マスタから選ぶ'}</strong><small>${food?esc(foodPath(food))+' ・ '+fmt(food.baseAmount,2)+esc(food.unit)+' / '+fmt(food.kcal)+' kcal':'カテゴリ → 店舗 → 食品'}</small></span><span class="arrow" aria-hidden="true">›</span></button>
+    ${food?'<div class="btns"><button class="sm" data-act="food-picker-manual">直接入力に切り替え</button></div>':''}
     ${food ? `
       <div class="row"><div><label>入力方法</label><select data-f="mform.mode" data-rerender><option value="amount" ${mf.mode==='amount'?'selected':''}>量（${esc(food.unit)}）</option><option value="ratio" ${mf.mode==='ratio'?'selected':''}>倍率（×基準量）</option></select></div>
       <div><label>${mf.mode==='amount'?'量（'+esc(food.unit)+'）':'倍率（例: 1.5）'}</label><input type="number" inputmode="decimal" step="any" data-f="mform.amount" value="${esc(mf.amount)}" placeholder="${mf.mode==='amount'?fmt(food.baseAmount,2):'1'}"></div></div>`
@@ -986,7 +988,7 @@ function viewDaily(){
     ${legacyList ? `<details><summary>過去の手入力記録（${legacyWorkouts.length}件）</summary><div class="small" style="margin:8px 0">互換性のため表示・収支計算・バックアップには残ります。新規作成や編集はできません。</div>${legacyList}</details>` : ''}
     <table><tr class="sum"><td>筋トレ追加消費 合計</td><td class="n">${b.exercise==null?'—':fmt(b.exercise)+' kcal'}</td></tr></table>
   </div>
-  <div class="card"><div class="btns"><button data-act="refresh-cond">この日の条件を現在の設定で更新</button></div>${help('記録時の体重・設定を保存しているため、設定変更だけでは過去日の収支は変わりません。','計算条件について')}</div>`;
+  <div class="card"><div class="btns"><button data-act="refresh-cond">この日の条件を現在の設定で更新</button></div>${help('記録時の体重・設定を保存しているため、設定変更だけでは過去日の収支は変わりません。','計算条件について')}</div>${ui.foodPicker ? foodPicker() : ''}`;
 }
 function mealCalc(){
   const mf = ui.mform, food = Store.data.foods.find(f=>f.id===mf.foodId);
@@ -1090,10 +1092,36 @@ function mapPanel(name){
 const FOOD_CATEGORIES = [['restaurant','店舗'],['supermarket','スーパー'],['home','自炊・食材'],['other','その他']];
 const foodCategoryLabel = id => (FOOD_CATEGORIES.find(x=>x[0]===id)||['','未分類'])[1];
 function foodPath(f){ return [foodCategoryLabel(f.category), f.subcategory].filter(Boolean).join(' / '); }
-function foodOptions(foods, selected){
-  const groups = new Map();
-  foods.forEach(f => { const label = foodPath(f) || '未分類'; if (!groups.has(label)) groups.set(label, []); groups.get(label).push(f); });
-  return [...groups].sort((a,b)=>a[0].localeCompare(b[0],'ja')).map(([label,items]) => `<optgroup label="${esc(label)}">${items.sort((a,b)=>a.name.localeCompare(b.name,'ja')).map(f=>`<option value="${f.id}" ${selected===f.id?'selected':''}>${esc(f.name)}（${fmt(f.baseAmount,2)}${esc(f.unit)} / ${fmt(f.kcal)}kcal）</option>`).join('')}</optgroup>`).join('');
+function foodPickerContent(){
+  const state = ui.foodPicker, foods = Store.data.foods, query = norm0(state.query), inCategory = foods.filter(f=>(f.category||'')===state.category);
+  const item = f => `<button class="food-picker-item" data-act="food-picker-select" data-id="${esc(f.id)}"><span>${esc(f.name)}<small>${query?esc(foodPath(f))+' ・ ':''}${fmt(f.baseAmount,2)}${esc(f.unit)} / ${fmt(f.kcal)} kcal</small></span><span class="arrow" aria-hidden="true">›</span></button>`;
+  let path, rows;
+  if (query) {
+    const words = query.split(/\s+/).filter(Boolean);
+    const matches = foods.filter(f=>{ const text = norm0([f.name, foodPath(f)].join(' ')); return words.every(word=>text.includes(word)); }).sort((a,b)=>a.name.localeCompare(b.name,'ja'));
+    path = `検索結果 ${matches.length}件`;
+    rows = matches.map(item).join('');
+  } else if (state.category===null) {
+    const categories = [...new Set(foods.map(f=>f.category||''))].sort((a,b)=>{
+      const order = id => { const i=FOOD_CATEGORIES.findIndex(x=>x[0]===id); return i<0 ? FOOD_CATEGORIES.length : i; };
+      return order(a)-order(b) || foodCategoryLabel(a).localeCompare(foodCategoryLabel(b),'ja');
+    });
+    path = 'カテゴリを選択';
+    rows = categories.map(id=>`<button class="food-picker-item" data-act="food-picker-category" data-id="${esc(id)}"><span>${esc(foodCategoryLabel(id))}<small>${foods.filter(f=>(f.category||'')===id).length}件</small></span><span class="arrow" aria-hidden="true">›</span></button>`).join('');
+  } else if (state.group===null) {
+    const groups = [...new Set(inCategory.map(f=>f.subcategory||''))].sort((a,b)=>a.localeCompare(b,'ja'));
+    path = `${esc(foodCategoryLabel(state.category))} / 店舗・グループを選択`;
+    rows = groups.map(group=>`<button class="food-picker-item" data-act="food-picker-group" data-id="${esc(group)}"><span>${esc(group||'グループなし')}<small>${inCategory.filter(f=>(f.subcategory||'')===group).length}件</small></span><span class="arrow" aria-hidden="true">›</span></button>`).join('');
+  } else {
+    const items = inCategory.filter(f=>(f.subcategory||'')===state.group).sort((a,b)=>a.name.localeCompare(b.name,'ja'));
+    path = `${esc(foodCategoryLabel(state.category))}${state.group?' / '+esc(state.group):''} / 食品を選択`;
+    rows = items.map(item).join('');
+  }
+  return `<div class="food-picker-path" aria-live="polite">${path}</div><div class="food-picker-list">${rows||'<div class="food-picker-empty">該当する食品がありません</div>'}</div>`;
+}
+function foodPicker(){
+  const state = ui.foodPicker;
+  return `<section class="food-picker" role="dialog" aria-modal="true" aria-labelledby="food-picker-title"><header><div class="food-picker-top"><button data-act="food-picker-back" aria-label="前へ戻る">‹ 戻る</button><h2 id="food-picker-title">食品を選ぶ</h2><button data-act="food-picker-close">閉じる</button></div><input type="search" id="food-picker-search" value="${esc(state.query)}" placeholder="食品名・店舗名で検索" aria-label="食品名・店舗名で検索" autocomplete="off"></header><div class="food-picker-body"><div id="food-picker-content">${foodPickerContent()}</div><button class="food-picker-direct" data-act="food-picker-manual">マスタを使わず直接入力</button></div></section>`;
 }
 function viewFoods(){
   const f = ui.fform, foods = Store.data.foods, linked = f.editId ? [...Object.values(Store.data.days).flatMap(d=>d.meals)].filter(m=>m.foodId===f.editId).length : 0;
@@ -1756,6 +1784,25 @@ const actions = {
   'cal-prev'(){ const [y,m]=ui.calMonth.split('-').map(Number); const d=new Date(y,m-2,1); ui.calMonth=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); },
   'cal-next'(){ const [y,m]=ui.calMonth.split('-').map(Number); const d=new Date(y,m,1); ui.calMonth=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); },
   'date-prev'(){ ui.date = Calc.addDays(ui.date,-1); }, 'date-next'(){ ui.date = Calc.addDays(ui.date,1); }, today(){ ui.date = Calc.today(); },
+  'food-picker-open'(){ ui.foodPicker={category:null, group:null, query:''}; },
+  'food-picker-close'(){ ui.foodPicker=null; },
+  'food-picker-back'(){
+    const p=ui.foodPicker; if (p.query) p.query='';
+    else if (p.group!==null) { const hasGroups=Store.data.foods.some(f=>(f.category||'')===p.category && !!f.subcategory); if (hasGroups) p.group=null; else p.category=p.group=null; }
+    else if (p.category!==null) p.category=null;
+    else ui.foodPicker=null;
+  },
+  'food-picker-category'(el){
+    const p=ui.foodPicker; p.category=el.dataset.id; p.query='';
+    p.group=Store.data.foods.some(f=>(f.category||'')===p.category && !!f.subcategory) ? null : '';
+  },
+  'food-picker-group'(el){ ui.foodPicker.group=el.dataset.id; ui.foodPicker.query=''; },
+  'food-picker-select'(el){
+    const food=Store.data.foods.find(f=>f.id===el.dataset.id); if (!food) throw new Error('食品が見つかりません');
+    if (ui.mform.foodId!==food.id) { ui.mform.foodId=food.id; ui.mform.mode='amount'; ui.mform.amount=String(food.baseAmount); }
+    ui.foodPicker=null;
+  },
+  'food-picker-manual'(){ ui.mform.foodId=''; ui.mform.mode='amount'; ui.mform.amount=''; ui.foodPicker=null; },
   'meal-save'(){
     const mf = ui.mform, d = ui.date, food = Store.data.foods.find(f=>f.id===mf.foodId);
     let e;
@@ -2041,13 +2088,21 @@ document.addEventListener('change', e => {
     ui.exImport = {parsed, plan:Ex.planImport(parsed, Store.data.exercises)}; render();
   });
   if (t.dataset.f==='date') { if (Calc.parseDate(t.value)) { ui.date = t.value; render(); } }
-  else if (t.dataset.f && t.dataset.rerender!==undefined) { setPath(t.dataset.f, t.type==='checkbox' ? t.checked : t.value); if (t.dataset.f==='mform.foodId') { ui.mform.amount=''; ui.mform.mode='amount'; } render(); }
+  else if (t.dataset.f && t.dataset.rerender!==undefined) {
+    if (t.dataset.f==='mform.mode' && t.value!==ui.mform.mode) {
+      const food=Store.data.foods.find(f=>f.id===ui.mform.foodId), amount=num(ui.mform.amount);
+      if (food && amount!=null) ui.mform.amount=String(Number((t.value==='ratio'?amount/food.baseAmount:amount*food.baseAmount).toPrecision(12)));
+    }
+    setPath(t.dataset.f, t.type==='checkbox' ? t.checked : t.value); render();
+  }
 });
 document.addEventListener('input', e => {
   const t = e.target; if (t.id==='wt') { saveWeightInput(t); return; }
+  if (t.id==='food-picker-search' && ui.foodPicker) { ui.foodPicker.query=t.value; const list=document.getElementById('food-picker-content'); if (list) list.innerHTML=foodPickerContent(); return; }
   if (!t.dataset.f || t.dataset.f==='date' || t.dataset.rerender!==undefined) return;
   setPath(t.dataset.f, t.type==='checkbox' ? t.checked : t.value); if (t.dataset.f.startsWith('mform.')) updatePreview();
 });
+document.addEventListener('keydown', e => { if (e.key==='Escape' && ui.foodPicker) { ui.foodPicker=null; render(); document.querySelector('[data-act="food-picker-open"]')?.focus(); } });
 
 function registerSW(){
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
