@@ -140,6 +140,7 @@ table{border-collapse:separate;border-spacing:0}td,th{border-color:var(--line)}t
 .help{margin:10px 0 2px}.help summary{display:inline-flex;align-items:center;gap:5px;color:var(--pri);font-size:.8rem;font-weight:600;list-style:none}.help summary::-webkit-details-marker{display:none}.help summary::before{content:"?";display:inline-grid;place-items:center;width:17px;height:17px;border:1px solid currentColor;border-radius:50%;font-size:.7rem}.help[open] summary{margin-bottom:6px}.help .small{padding:6px 0}
 .food-picker-open{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;background:#edf7f0;border:1px solid #d3e8d9;padding:14px}.food-picker-open strong{display:block;color:var(--tx);overflow-wrap:anywhere}.food-picker-open small{display:block;color:var(--sub);font-size:.75rem;font-weight:400}.food-picker-open .arrow{font-size:1.2rem;color:var(--pri)}
 .food-picker{position:fixed;inset:0;z-index:25;display:flex;flex-direction:column;background:#f5f9f6;overscroll-behavior:contain;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}.food-picker header{flex:none;padding:12px 16px;background:rgba(255,255,255,.96);border-bottom:1px solid var(--line)}.food-picker-top{display:flex;align-items:center;justify-content:space-between;gap:10px}.food-picker-top h2{margin:0;flex:1}.food-picker-top h2::before{display:none}.food-picker-top button{padding:8px 12px}.food-picker input{margin-top:12px;background:#f0f5f1}.food-picker-body{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 16px 28px}.food-picker-path{font-size:.78rem;color:var(--sub);margin:2px 0 10px;overflow-wrap:anywhere}.food-picker-list{display:grid;gap:8px}.food-picker-item{width:100%;min-height:58px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;background:#fff;border:1px solid #e1ebe3;border-radius:14px;padding:12px 14px;color:var(--tx);font-weight:600}.food-picker-item:hover{transform:none}.food-picker-item span:first-child{min-width:0;overflow-wrap:anywhere}.food-picker-item small{display:block;font-size:.75rem;font-weight:400;color:var(--sub);margin-top:3px}.food-picker-item .arrow{color:var(--pri);font-size:1.15rem}.food-picker-empty{text-align:center;color:var(--sub);padding:25px 8px}.food-picker-direct{margin-top:16px;width:100%}
+.master-search{margin:4px 0 10px}.master-path{display:flex;align-items:center;gap:8px;margin:6px 0 12px}.master-path button{flex:none;padding:7px 11px}.master-path span{min-width:0;color:var(--sub);font-size:.8rem;overflow-wrap:anywhere}.master-results{display:grid;gap:8px}.master-food{background:#f5f9f6;border:1px solid #e0ebe2;border-radius:14px;padding:12px}.master-food strong{overflow-wrap:anywhere}.master-food .acts{display:flex;gap:8px;margin-top:9px}.master-food .acts button{min-height:38px}.master-form-toggle{width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center}
 </style>
 </head>
 <body>
@@ -801,7 +802,7 @@ const WD = ['日','月','火','水','木','金','土'];
 const dlabel = s => { const d = Calc.parseDate(s); return `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`; };
 const help = (content, title='詳しく見る') => `<details class="help"><summary>${title}</summary><div class="small">${content}</div></details>`;
 
-const ui = {tab:'dash', date:Calc.today(), mview:'food', exq:'', exfilter:'all', exform:null, exImport:null, exmap:null, exmapq:'', dview:'chart', aview:'bal', lift:'', rep:{period:'30', detail:true, body:true}, range:7, calMonth:null, calFor:null, mform:null, wform:null, fform:null, foodPicker:null};
+const ui = {tab:'dash', date:Calc.today(), mview:'food', exq:'', exfilter:'all', exform:null, exImport:null, exmap:null, exmapq:'', dview:'chart', aview:'bal', lift:'', rep:{period:'30', detail:true, body:true}, range:7, calMonth:null, calFor:null, mform:null, wform:null, fform:null, foodPicker:null, foodMaster:{category:null,group:null,query:''}, foodFormOpen:false};
 const newMform = () => ({meal:'breakfast', foodId:'', mode:'amount', amount:'', manualName:'', manualKcal:'', manualProtein:'', manualFat:'', manualCarbs:'', note:'', editId:null});
 const newWform = () => ({editId:null, title:'', durationMin:'', intensity:'moderate', kcalOverride:'', note:'', exercises:[{name:'',weightKg:'',reps:'',sets:''}], source:'manual', externalId:null, importedAt:null});
 const newFform = () => ({editId:null, category:'supermarket', subcategory:'', name:'', baseAmount:'', unit:'g', kcal:'', protein:'', fat:'', carbs:'', note:'', applyHistory:false, applyFrom:''});
@@ -1123,11 +1124,38 @@ function foodPicker(){
   const state = ui.foodPicker;
   return `<section class="food-picker" role="dialog" aria-modal="true" aria-labelledby="food-picker-title"><header><div class="food-picker-top"><button data-act="food-picker-back" aria-label="前へ戻る">‹ 戻る</button><h2 id="food-picker-title">食品を選ぶ</h2><button data-act="food-picker-close">閉じる</button></div><input type="search" id="food-picker-search" value="${esc(state.query)}" placeholder="食品名・店舗名で検索" aria-label="食品名・店舗名で検索" autocomplete="off"></header><div class="food-picker-body"><div id="food-picker-content">${foodPickerContent()}</div><button class="food-picker-direct" data-act="food-picker-manual">マスタを使わず直接入力</button></div></section>`;
 }
+function foodMasterContent(){
+  const state=ui.foodMaster, foods=Store.data.foods, query=norm0(state.query);
+  const inCategory=foods.filter(f=>(f.category||'')===state.category);
+  const item=f=>`<div class="master-food"><strong>${esc(f.name)}</strong>${query?`<div class="small">${esc(foodPath(f))}</div>`:''}<div class="small">${fmt(f.baseAmount,2)}${esc(f.unit)} = ${fmt(f.kcal)} kcal ・ P${f.protein==null?'—':fmt(f.protein,1)} F${f.fat==null?'—':fmt(f.fat,1)} C${f.carbs==null?'—':fmt(f.carbs,1)}g</div><div class="acts"><button class="sm" data-act="food-edit" data-id="${esc(f.id)}">編集</button><button class="sm danger" data-act="food-del" data-id="${esc(f.id)}">削除</button></div></div>`;
+  let path,rows;
+  if (query) {
+    const words=query.split(/\s+/).filter(Boolean);
+    const matches=foods.filter(f=>{const text=norm0([f.name,foodPath(f)].join(' '));return words.every(word=>text.includes(word));}).sort((a,b)=>a.name.localeCompare(b.name,'ja'));
+    path=`検索結果 ${matches.length}件`; rows=matches.map(item).join('');
+  } else if (state.category===null) {
+    const categories=[...new Set(foods.map(f=>f.category||''))].sort((a,b)=>{
+      const order=id=>{const i=FOOD_CATEGORIES.findIndex(x=>x[0]===id);return i<0?FOOD_CATEGORIES.length:i;};
+      return order(a)-order(b)||foodCategoryLabel(a).localeCompare(foodCategoryLabel(b),'ja');
+    });
+    path='カテゴリを選択';
+    rows=categories.map(id=>`<button class="food-picker-item" data-act="food-master-category" data-id="${esc(id)}"><span>${esc(foodCategoryLabel(id))}<small>${foods.filter(f=>(f.category||'')===id).length}件</small></span><span class="arrow" aria-hidden="true">›</span></button>`).join('');
+  } else if (state.group===null) {
+    const groups=[...new Set(inCategory.map(f=>f.subcategory||''))].sort((a,b)=>a.localeCompare(b,'ja'));
+    path=esc(foodCategoryLabel(state.category))+' / 店舗・グループを選択';
+    rows=groups.map(group=>`<button class="food-picker-item" data-act="food-master-group" data-id="${esc(group)}"><span>${esc(group||'グループなし')}<small>${inCategory.filter(f=>(f.subcategory||'')===group).length}件</small></span><span class="arrow" aria-hidden="true">›</span></button>`).join('');
+  } else {
+    const items=inCategory.filter(f=>(f.subcategory||'')===state.group).sort((a,b)=>a.name.localeCompare(b.name,'ja'));
+    path=esc(foodCategoryLabel(state.category))+(state.group?' / '+esc(state.group):'')+` / ${items.length}件`;
+    rows=items.map(item).join('');
+  }
+  const back=query||state.category!==null;
+  return `<div class="master-path">${back?'<button data-act="food-master-back">‹ 戻る</button>':''}<span aria-live="polite">${path}</span></div><div class="master-results">${rows||'<div class="food-picker-empty">該当する食品がありません</div>'}</div>`;
+}
 function viewFoods(){
   const f = ui.fform, foods = Store.data.foods, linked = f.editId ? [...Object.values(Store.data.days).flatMap(d=>d.meals)].filter(m=>m.foodId===f.editId).length : 0;
-  const grouped = new Map();
-  foods.forEach(x => { const path = foodPath(x) || '未分類'; if (!grouped.has(path)) grouped.set(path, []); grouped.get(path).push(x); });
   return `<div class="card"><h2>${f.editId?'マスタを編集':'マスタを追加'}</h2>
+    ${!ui.foodFormOpen?'<button class="master-form-toggle" data-act="food-form-open"><span>食品・メニューを追加</span><span aria-hidden="true">＋</span></button>':`
     <div class="row"><div><label>分類</label><select data-f="fform.category" data-rerender><option value="">未分類</option>${FOOD_CATEGORIES.map(([id,label])=>`<option value="${id}" ${f.category===id?'selected':''}>${label}</option>`).join('')}</select></div><div><label>${f.category==='restaurant'?'店舗名':f.category==='supermarket'?'スーパー名':'グループ（任意）'}</label><input data-f="fform.subcategory" value="${esc(f.subcategory)}" maxlength="80" placeholder="${f.category==='restaurant'?'例: やよい軒':f.category==='supermarket'?'例: セブン-イレブン':'例: 朝食'}"></div></div>
     <label>食品・メニュー名</label><input data-f="fform.name" value="${esc(f.name)}" maxlength="100" placeholder="例: サラダチキン / ねぎとろ丼">
     <div class="row"><div><label>基準量</label><input type="number" inputmode="decimal" step="any" data-f="fform.baseAmount" value="${esc(f.baseAmount)}"></div>
@@ -1137,12 +1165,10 @@ function viewFoods(){
     <label>メモ（任意）</label><input data-f="fform.note" value="${esc(f.note)}" maxlength="200">
     ${help('すべての食事にP・F・Cを入力すると、日別のPFCバランスが表示されます。商品ラベルや公式栄養成分を参照してください。','PFCについて')}
     ${f.editId?`<div class="opt"><input type="checkbox" id="food-apply-on-save" data-f="fform.applyHistory" data-rerender ${f.applyHistory?'checked':''}><label for="food-apply-on-save">保存と同時に、紐づく過去記録も更新する</label></div>${f.applyHistory?`<label>反映開始日（空欄なら全期間）</label><input type="date" data-f="fform.applyFrom" value="${esc(f.applyFrom)}">`:''}`:''}
-    <div class="btns"><button class="pri" data-act="food-save">${f.editId?'更新':'追加'}</button>${f.editId?'<button data-act="food-cancel">キャンセル</button>':''}</div>
-    ${f.editId?`<div class="note"><b>過去の記録に反映（${linked}件）</b><div class="row"><input id="food-apply-from" type="date" aria-label="反映開始日"><button data-act="food-apply-history" data-id="${f.editId}">過去記録へ反映</button></div>${help('保存済みのマスタ値で再計算します。開始日が空欄なら全期間、指定するとその日以降が対象です。')}</div>`:''}</div>
+    <div class="btns"><button class="pri" data-act="food-save">${f.editId?'更新':'追加'}</button><button data-act="food-cancel">キャンセル</button></div>
+    ${f.editId?`<div class="note"><b>過去の記録に反映（${linked}件）</b><div class="row"><input id="food-apply-from" type="date" aria-label="反映開始日"><button data-act="food-apply-history" data-id="${f.editId}">過去記録へ反映</button></div>${help('保存済みのマスタ値で再計算します。開始日が空欄なら全期間、指定するとその日以降が対象です。')}</div>`:''}`}</div>
   <div class="card"><h2>登録済み（${foods.length}件）</h2>
-    ${[...grouped].sort((a,b)=>a[0].localeCompare(b[0],'ja')).map(([path,items])=>`<h3>${esc(path)} <span class="small">${items.length}件</span></h3>${items.sort((a,b)=>a.name.localeCompare(b.name,'ja')).map(x=>`<div class="item"><div><b>${esc(x.name)}</b><br><span class="small">${fmt(x.baseAmount,2)}${esc(x.unit)} = ${fmt(x.kcal)} kcal ・ P${x.protein==null?'—':fmt(x.protein,1)} F${x.fat==null?'—':fmt(x.fat,1)} C${x.carbs==null?'—':fmt(x.carbs,1)}g</span></div>
-      <div class="acts"><button class="sm" data-act="food-edit" data-id="${x.id}">編集</button><button class="sm danger" data-act="food-del" data-id="${x.id}">削除</button></div></div>`).join('') || '<div class="small">未登録です</div>'}
-    `).join('') || '<div class="small">未登録です</div>'}
+    <input class="master-search" type="search" id="food-master-search" value="${esc(ui.foodMaster.query)}" placeholder="食品名・店舗名で検索" aria-label="食品名・店舗名で検索" autocomplete="off"><div id="food-master-content">${foodMasterContent()}</div>
     <div class="btns"><button data-act="food-sample">参考サンプルを追加</button><button data-act="food-export">マスタをエクスポート</button><button data-act="food-import">マスタをインポート</button></div>
     <input type="file" id="foodfile" accept="application/json,.json" hidden>
     ${help('サンプルは食品成分表等に基づく参考値です。商品・調理法に合わせて編集してください。','参考値について')}</div>`;
@@ -1826,6 +1852,22 @@ const actions = {
     ui.foodPicker=null;
   },
   'food-picker-manual'(){ ui.mform.foodId=''; ui.mform.mode='amount'; ui.mform.amount=''; ui.foodPicker=null; },
+  'food-form-open'(){
+    ui.fform=newFform();
+    if (ui.foodMaster.category!==null) { ui.fform.category=ui.foodMaster.category; ui.fform.subcategory=ui.foodMaster.group||''; }
+    ui.foodFormOpen=true;
+  },
+  'food-master-category'(el){
+    const p=ui.foodMaster; p.category=el.dataset.id; p.query='';
+    p.group=Store.data.foods.some(f=>(f.category||'')===p.category && !!f.subcategory)?null:'';
+  },
+  'food-master-group'(el){ ui.foodMaster.group=el.dataset.id; ui.foodMaster.query=''; },
+  'food-master-back'(){
+    const p=ui.foodMaster;
+    if (p.query) p.query='';
+    else if (p.group!==null) { const hasGroups=Store.data.foods.some(f=>(f.category||'')===p.category && !!f.subcategory); if (hasGroups) p.group=null; else p.category=p.group=null; }
+    else p.category=null;
+  },
   'meal-save'(){
     const mf = ui.mform, d = ui.date, food = Store.data.foods.find(f=>f.id===mf.foodId);
     let e;
@@ -1973,9 +2015,9 @@ const actions = {
       historyCount = targets.length;
     }
     if (f.editId) foods[foods.findIndex(x=>x.id===f.editId)] = item; else foods.push(item);
-    ui.fform = newFform(); persist(); toast(historyCount==null ? '保存しました' : `保存し、${historyCount}件の過去記録にも反映しました`);
+    ui.fform = newFform(); ui.foodFormOpen=false; persist(); toast(historyCount==null ? '保存しました' : `保存し、${historyCount}件の過去記録にも反映しました`);
   },
-  'food-edit'(el){ const x = Store.data.foods.find(f=>f.id===el.dataset.id); ui.fform = {editId:x.id, category:x.category||'', subcategory:x.subcategory||'', name:x.name, baseAmount:x.baseAmount, unit:x.unit, kcal:x.kcal, protein:x.protein??'', fat:x.fat??'', carbs:x.carbs??'', note:x.note, applyHistory:false, applyFrom:''}; scrollTo(0,0); },
+  'food-edit'(el){ const x = Store.data.foods.find(f=>f.id===el.dataset.id); ui.fform = {editId:x.id, category:x.category||'', subcategory:x.subcategory||'', name:x.name, baseAmount:x.baseAmount, unit:x.unit, kcal:x.kcal, protein:x.protein??'', fat:x.fat??'', carbs:x.carbs??'', note:x.note, applyHistory:false, applyFrom:''}; ui.foodFormOpen=true; scrollTo(0,0); },
   'food-apply-history'(el){
     const food = Store.data.foods.find(f=>f.id===el.dataset.id); if (!food) throw new Error('マスタ項目が見つかりません');
     const from = document.getElementById('food-apply-from').value;
@@ -1988,7 +2030,7 @@ const actions = {
     persist(); toast(targets.length+'件の過去記録に反映しました');
   },
   'food-del'(el){ if(!confirm('このマスタを削除しますか？（過去の食事記録は変わりません）')) return; Store.data.foods = Store.data.foods.filter(f=>f.id!==el.dataset.id); persist(); },
-  'food-cancel'(){ ui.fform = newFform(); },
+  'food-cancel'(){ ui.fform = newFform(); ui.foodFormOpen=false; },
   mview(el){ ui.mview = el.dataset.id; },
   'ex-import-open'(){ document.getElementById('exfile').click(); return 'noRender'; },
   'ex-import-cancel'(){ ui.exImport = null; },
@@ -2122,6 +2164,7 @@ document.addEventListener('change', e => {
 document.addEventListener('input', e => {
   const t = e.target; if (t.id==='wt') { saveWeightInput(t); return; }
   if (t.id==='food-picker-search' && ui.foodPicker) { ui.foodPicker.query=t.value; const list=document.getElementById('food-picker-content'); if (list) list.innerHTML=foodPickerContent(); return; }
+  if (t.id==='food-master-search') { ui.foodMaster.query=t.value; const list=document.getElementById('food-master-content'); if (list) list.innerHTML=foodMasterContent(); return; }
   if (!t.dataset.f || t.dataset.f==='date' || t.dataset.rerender!==undefined) return;
   setPath(t.dataset.f, t.type==='checkbox' ? t.checked : t.value); if (t.dataset.f.startsWith('mform.')) updatePreview();
 });
