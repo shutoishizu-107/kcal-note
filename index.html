@@ -155,6 +155,11 @@ button{background:var(--tint)}button.pri{background:linear-gradient(135deg,var(-
 .food-picker-open{background:var(--surface-soft);border-color:var(--tint-border)}.food-picker{background:var(--picker-bg)}.food-picker input{background:var(--surface-soft)}.food-picker-item{border-color:var(--line)}.master-food{background:var(--picker-bg);border-color:var(--line)}
 .theme-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.theme-option{display:flex;align-items:center;justify-content:center;min-width:0;min-height:48px;padding:6px;border:1.5px solid transparent;background:transparent}.theme-option[aria-pressed="true"]{border-color:var(--pri-bg);background:var(--surface-soft)}.theme-swatch{display:flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;border-radius:50%;background:var(--swatch);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}.theme-check{color:#fff;font-weight:700}.theme-option:focus-visible{outline:3px solid var(--accent-focus);outline-offset:2px}
 @media print{body{background:#fff}}
+/* Mobile-first visual summary; the existing detailed report remains below. */
+#report{background:var(--bg);color:var(--tx)}#report .rbar{z-index:2;background:var(--bg)}#report .report-wrap{max-width:680px;margin:auto}#report .report-hero,#report .report-panel{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin:12px 0;box-shadow:var(--shadow)}#report .report-hero{background:linear-gradient(145deg,var(--accent-start),var(--accent-end));color:#fff;border:0}#report .report-hero .report-kicker{font-size:.72rem;letter-spacing:.14em;opacity:.8}#report .report-hero h1{margin:8px 0 4px;font-size:1.35rem}#report .report-hero .report-big{font-size:2.5rem;line-height:1.15;font-weight:750;letter-spacing:-.04em}#report .report-hero .report-big small{font-size:.9rem;letter-spacing:0}#report .report-hero .report-sub{font-size:.8rem;opacity:.9}#report .report-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:18px}#report .report-metrics div{border-top:1px solid #ffffff66;padding-top:9px;font-size:.72rem}#report .report-metrics strong{display:block;font-size:1.05rem;margin-top:3px}#report .report-panel h2{border:0;padding:0;margin:0;font-size:1rem}#report .report-caption{color:var(--sub);font-size:.75rem;margin:5px 0 12px}#report .report-chart-scroll{overflow-x:auto;overscroll-behavior-x:contain}#report .report-chart{display:flex;align-items:stretch;min-width:100%;width:max-content;height:150px;position:relative;background:linear-gradient(to bottom,transparent calc(50% - .5px),var(--line) calc(50% - .5px),var(--line) calc(50% + .5px),transparent calc(50% + .5px))}#report .report-day{position:relative;display:block;flex:0 0 30px;width:30px;height:150px;padding:0;border:0;border-radius:4px;background:transparent}#report .report-day:focus-visible{outline:2px solid var(--pri)}#report .report-day[aria-pressed="true"]{background:var(--tint-strong)}#report .report-bar{position:absolute;left:9px;width:12px;min-height:3px;border-radius:5px;background:var(--ok)}#report .report-bar.over{background:var(--over)}#report .report-bar.under{background:var(--under)}#report .report-missing{position:absolute;top:73px;left:12px;width:6px;height:6px;border-radius:50%;background:var(--line)}#report .report-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.7rem;color:var(--sub);margin-top:9px}#report .report-legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}#report .report-day-detail{margin-top:14px;padding:12px;border-radius:12px;background:var(--surface-soft);font-size:.82rem;line-height:1.6}#report .report-pfc-bar{display:flex;height:12px;overflow:hidden;border-radius:8px;background:var(--line);margin:12px 0}#report .report-pfc-bar span{height:100%}#report .report-pfc-labels{display:flex;justify-content:space-between;gap:4px;font-size:.75rem}#report .report-original{margin-top:20px}#report .report-original>summary{cursor:pointer;color:var(--pri);font-weight:700}#report .report-original h2{border-color:var(--pri-bg)}
+@media print{#report{background:#fff;color:#000}#report .report-chart-scroll{overflow:visible}#report .report-chart{max-width:100%}#report .report-original{display:block}#report .report-original>summary{display:none}#report .report-hero{color:#000;background:#fff;border:1px solid #aaa}#report .report-panel,#report .report-hero{box-shadow:none;break-inside:avoid}#report .report-metrics div{border-color:#aaa}#report .report-bar{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+#report .report-date{position:absolute;bottom:0;left:0;width:100%;font-size:.52rem;color:var(--sub);white-space:nowrap}
+@media print{#report .report-chart-scroll{display:none}}
 </style>
 </head>
 <body>
@@ -1344,11 +1349,11 @@ function viewSettings(){
     <input type="file" id="allfile" accept="application/json,.json" hidden>
     <div class="small">データはこの端末に保存されます。定期的にバックアップしてください。</div></div>
 
-  <div class="card"><h2>PDFサマリー（共有用）</h2>
+  <div class="card"><h2>カロリー収支サマリー</h2>
     <label>期間</label><select data-f="rep.period">${[['7','直近7日'],['14','直近14日'],['30','直近30日'],['month','今月'],['prev','先月'],['all','全期間（記録のある日のみ）']].map(([v,l])=>`<option value="${v}" ${ui.rep.period===v?'selected':''}>${l}</option>`).join('')}</select>
     <div class="opt"><input type="checkbox" id="rep-detail" data-f="rep.detail" ${ui.rep.detail?'checked':''}><label for="rep-detail">食事・筋トレの詳細を含める</label></div>
     <div class="opt"><input type="checkbox" id="rep-body" data-f="rep.body" ${ui.rep.body?'checked':''}><label for="rep-body">身体情報（身長・体重・年齢・性別）を含める</label></div>
-    <div class="btns"><button class="pri" data-act="rep-open">プレビューを開く</button></div>
+    <div class="btns"><button class="pri" data-act="rep-open">サマリーを開く</button></div>
     ${help('プレビュー画面の「PDF保存・印刷」から保存・共有できます。iPhoneは印刷プレビューを拡大して共有してください。','PDFの保存方法')}</div>
 
   <div class="card"><h2>CSV出力（分析用）</h2>
@@ -1404,7 +1409,16 @@ function buildReport(){
   const ws = Object.keys(Store.data.weights).filter(d=>d>=from&&d<=to).sort();
   const last = Store.condFor(to).cond, act = Calc.ACTIVITY.find(a=>a.id===last.activityId);
   const STX = {over:'オーバー',under:'アンダー',maintain:'ほぼ維持',provisional:'暫定',unrecorded:'未記録',insufficient:'情報不足'};
+  const byDate = new Map(rows.map(r=>[r.d,r])), maxDiff = Math.max(100,...j.map(r=>Math.abs(r.b.diff)));
+  const dayText = d => { const r=byDate.get(d); if(!r) return `${dlabel(d)}｜記録なし`; const b=r.b; return `${dlabel(d)}｜${STX[b.status]||'未記録'}${b.diff!=null && ['over','under','maintain'].includes(b.status) ? `　差分 ${sgn(b.diff)} kcal（摂取 ${fmt(b.intake)} / 推定消費 ${fmt(b.total)}）` : ''}`; };
+  const selected = j.length ? j[j.length-1].d : (dates[dates.length-1]||to);
+  const chart = dates.map(d=>{const r=byDate.get(d), b=r&&r.b, valid=b&&['over','under','maintain'].includes(b.status), height=valid?Math.max(3,Math.round(Math.abs(b.diff)/maxDiff*65)):0;
+    return `<button class="report-day" data-act="rep-day" data-date="${esc(d)}" data-description="${esc(dayText(d))}" aria-label="${esc(dayText(d))}" aria-pressed="${d===selected}">${valid?`<span class="report-bar ${b.status}" style="${b.diff>=0?'bottom':'top'}:50%;height:${height}px"></span>`:'<span class="report-missing"></span>'}<span class="report-date" aria-hidden="true">${Number(d.slice(5,7))}/${Number(d.slice(8,10))}</span></button>`; }).join('');
+  const visualPfc = pfcRatio ? `<div class="report-pfc-bar" aria-hidden="true"><span style="width:${pfcRatio.protein}%;background:#34c759"></span><span style="width:${pfcRatio.fat}%;background:#f59e0b"></span><span style="width:${pfcRatio.carbs}%;background:#3b82f6"></span></div><div class="report-pfc-labels"><span>P ${fmt(pfcRatio.protein)}%</span><span>F ${fmt(pfcRatio.fat)}%</span><span>C ${fmt(pfcRatio.carbs)}%</span></div><div class="report-caption">PFCが揃った ${pfcRows.length} / ${pfcMealDays} 食事記録日で集計</div>` : '<div class="report-caption">PFCが揃った食事記録日がありません。</div>';
   let h = `<div class="rbar"><button class="pri" data-act="rep-print">PDF保存・印刷</button><button data-act="rep-close">閉じる</button></div>
+    <div class="report-wrap"><div class="report-hero"><div class="report-kicker">CALORIE BALANCE</div><h1>収支の、流れを見る。</h1><div class="report-sub">${from} — ${to}</div><div style="margin-top:20px" class="report-sub">1日あたりの平均差分</div><div class="report-big">${n?sgn(avg(r=>r.b.diff)):'—'} <small>kcal / 日</small></div><div class="report-metrics"><div>摂取平均<strong>${n?fmt(avg(r=>r.b.intake)):'—'}</strong>kcal</div><div>推定消費平均<strong>${n?fmt(avg(r=>r.b.total)):'—'}</strong>kcal</div><div>集計対象<strong>${n}日</strong>/ ${dates.length}日</div></div></div>
+    <div class="report-panel"><h2>日々の収支</h2><div class="report-caption">中央が ±0 kcal。左右にスクロール、タップで詳細。</div><div class="report-chart-scroll"><div class="report-chart">${chart}</div></div><div class="report-legend"><span><i style="background:var(--over)"></i>オーバー</span><span><i style="background:var(--ok)"></i>ほぼ維持</span><span><i style="background:var(--under)"></i>アンダー</span><span><i style="background:var(--line)"></i>未記録・情報不足</span></div><div class="report-day-detail" id="report-day-detail" aria-live="polite">${esc(dayText(selected))}</div></div>
+    <div class="report-panel"><h2>栄養のバランス</h2>${visualPfc}</div><div class="report-caption">消費・収支は推定値。入力途中の日も集計に含みます。未記録や情報不足は0として扱いません。</div><details class="report-original"><summary>集計・日別データの詳細</summary>
     <h1>カロリー収支サマリー</h1><div class="small">期間: ${from} ～ ${to}（${dates.length}日）・作成日: ${Calc.today()}</div>
     <div class="note">消費カロリーと収支は推定値です。差分＝摂取−推定総消費。平均・累積には食事を記録した日を含み、入力途中の日も含まれます。</div>
     <h2>総括</h2><div class="kv">${kv('判定済み日数', n+'日')}${kv('オーバー / 維持 / アンダー', `${cnt('over')} / ${cnt('maintain')} / ${cnt('under')}日`)}
@@ -1426,7 +1440,7 @@ function buildReport(){
       ${Calc.MEALS.map(m=>{ const it = r.day.meals.filter(x=>x.meal===m.id); return it.length ? `${m.label}: ${it.map(x=>`${esc(x.name)}${x.foodId?' '+fmt(x.amount,2)+esc(x.unit):''} ${fmt(x.kcal)}kcal`).join('、')}<br>` : ''; }).join('')}
       ${r.day.workouts.map(w=>`筋トレ: ${esc(w.title||'(名称なし)')} ${fmt(w.durationMin)}分 強度${esc((Calc.INTENSITY.find(i=>i.id===w.intensity)||{}).label||'')} 消費${fmt(Calc.workoutKcal(w,r.cond.weightKg).kcal)}kcal${w.exercises.length?'（'+w.exercises.map(e=>`${esc(e.name)} ${e.weightKg}kg×${e.reps}×${e.sets}`).join('、')+'）':''}<br>`).join('')}</div>`).join('') : '<div class="small">記録なし</div>');
   }
-  return h;
+  return h+'</details></div>';
 }
 
 /* ---------- バックエンド連携（ログイン・Hevy） ---------- */
@@ -2130,8 +2144,9 @@ const actions = {
     persist(); toast('設定を保存しました');
   },
   'export-all'(){ download('kcal-backup-'+Calc.today()+'.json', Store.exportAll()); },
-  'rep-open'(){ const r = document.getElementById('report'); r.innerHTML = buildReport(); r.classList.add('on'); r.scrollTop = 0; return 'noRender'; },
-  'rep-print'(){ window.print(); return 'noRender'; },
+  'rep-open'(){ const r = document.getElementById('report'); r.innerHTML = buildReport(); r.classList.add('on'); r.scrollTop = 0; const scroller=r.querySelector('.report-chart-scroll'); scroller.scrollLeft=scroller.scrollWidth; return 'noRender'; },
+  'rep-day'(el){ document.querySelectorAll('#report .report-day').forEach(b=>b.setAttribute('aria-pressed',String(b===el))); document.getElementById('report-day-detail').textContent=el.dataset.description; return 'noRender'; },
+  'rep-print'(){ const details=document.querySelector('#report .report-original'), wasOpen=details.open; details.open=true; window.print(); details.open=wasOpen; return 'noRender'; },
   'rep-close'(){ document.getElementById('report').classList.remove('on'); return 'noRender'; },
   'csv'(el){ const k = el.dataset.id; download(`kcal-${k}-${Calc.today()}.csv`, Csv[k](), 'text/csv'); return 'noRender'; },
   'import-all'(){ document.getElementById('allfile').click(); return 'noRender'; },
