@@ -289,7 +289,7 @@ const Store = (() => {
     if (s.birthDate && !isDate(s.birthDate)) bad('生年月日が不正です');
     if (s.activityId && !Calc.ACTIVITY.some(a=>a.id===s.activityId)) bad('活動レベルが不正です');
     if (s.tolerance!=null && !isNum(s.tolerance,0,2000)) bad('許容幅が不正です');
-    d.settings = {heightCm:s.heightCm??null, sex:s.sex||'', birthDate:s.birthDate||'', activityId:s.activityId||'', tolerance:s.tolerance??100, timezone:s.timezone||'Asia/Tokyo', hevyDefaultIntensity:s.hevyDefaultIntensity||null};
+    d.settings = {heightCm:s.heightCm??null, sex:s.sex||'', birthDate:s.birthDate||'', activityId:s.activityId||'', tolerance:s.tolerance??100, timezone:s.timezone||'Asia/Tokyo', hevyDefaultIntensity:s.hevyDefaultIntensity||null, basicFoodsSeeded:s.basicFoodsSeeded===true};
     if (!validTz(d.settings.timezone)) bad('タイムゾーンが不正です');
     if (d.settings.hevyDefaultIntensity && !Calc.INTENSITY.some(i=>i.id===d.settings.hevyDefaultIntensity)) bad('Hevy既定強度が不正です');
     const hv = o.hevy||{};
@@ -1127,6 +1127,24 @@ const SAMPLE_FOODS = [
   {category:'home', subcategory:'肉・魚', name:'鶏むね肉（皮なし・生）', baseAmount:100, unit:'g', kcal:108, protein:22.3, fat:1.5, carbs:0, note:'参考値'},
   {category:'other', subcategory:'定番メニュー', name:'いつもの朝食', baseAmount:1, unit:'食', kcal:500, note:'仮の値。実際のkcal・PFCに編集してください'}
 ];
+// 汎用食材の参考値。サミットの特定商品や取扱いを保証するものではない。
+const BASIC_FOODS = [
+  ['ごはん（炊飯後）',156,2.5,0.3,37.1,'1_01088_7'],
+  ['鶏むね肉（皮なし・生）',105,23.3,1.9,0.1,'11_11220_7'],
+  ['卵（全卵・生、殻を除く）',142,12.2,10.2,0.4,'12_12004_7'],
+  ['木綿豆腐',73,7.0,4.9,1.5,'04_04032_7'],
+  ['納豆（たれなし）',184,16.5,10.0,12.1,'04_04046_7'],
+  ['ヨーグルト（無糖・全脂）',56,3.6,3.0,4.9,'13_13025_6'],
+  ['バナナ（皮を除く）',93,1.1,0.2,22.5,'07_07107_7'],
+  ['ブロッコリー（生）',37,5.4,0.6,6.6,'06_06263_8']
+].map(([name,kcal,protein,fat,carbs,number])=>({category:'supermarket', subcategory:'サミット', name, baseAmount:100, unit:'g', kcal, protein, fat, carbs, note:`一般的な食品の参考値・可食部100g。商品や調理方法で異なります。出典: 日本食品標準成分表（八訂）増補2023年 https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=${number}`}));
+function seedBasicFoods(){
+  if (Store.data.settings.basicFoodsSeeded) return;
+  const names = new Set(Store.data.foods.map(f=>f.name.normalize('NFKC').trim()));
+  BASIC_FOODS.forEach(f=>{ if (!names.has(f.name.normalize('NFKC').trim())) Store.data.foods.push({...f,id:Store.uid()}); });
+  Store.data.settings.basicFoodsSeeded = true;
+  persist();
+}
 
 /* ---------- 設定 ---------- */
 function viewSettings(){
@@ -1935,6 +1953,7 @@ async function boot(){
     if (!Store.hasOwnData() && Store.legacyExists() && confirm('この端末に、ログイン前から保存されていた既存データがあります。このアカウントのデータとして引き継ぎますか？\n（他の人のデータの可能性がある場合は「キャンセル」）')) Store.adoptLegacy();
   }
   Store.load();
+  seedBasicFoods();
   render();
   registerSW();
   if (Api.user) {
