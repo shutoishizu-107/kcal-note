@@ -137,6 +137,7 @@ table{border-collapse:separate;border-spacing:0}td,th{border-color:var(--line)}t
 .stats{gap:8px}.stats div{padding:9px 5px}.stats b{font-variant-numeric:tabular-nums}.chart{gap:5px;padding:4px 0 9px}.col{border-radius:12px}.col.sel{background:#e1f4e8;box-shadow:inset 0 0 0 1.5px #4cae83}.bars{height:164px}.bar{border-radius:7px 7px 2px 2px}.cc{background:#f4f8f5;border:1px solid #e7efe9;border-radius:11px}.cc.empty{border-color:transparent}.cc.sel{box-shadow:inset 0 0 0 2px #42a57b}.bg-over{background:#fff0e9}.bg-under{background:#e9f5fb}.bg-maintain{background:#e5f6eb}.bg-prov{background:#fff8e9}
 #toast{background:#19382b;border:1px solid rgba(255,255,255,.14);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.2);bottom:calc(94px + env(safe-area-inset-bottom))}
 @media (max-width:480px){main{padding-left:12px;padding-right:12px}.card{padding:15px;border-radius:17px}nav{width:calc(100% - 20px);bottom:calc(8px + env(safe-area-inset-bottom))}body{padding-bottom:calc(90px + env(safe-area-inset-bottom))}.big{font-size:2.5rem}.cc{min-height:58px}}
+.help{margin:10px 0 2px}.help summary{display:inline-flex;align-items:center;gap:5px;color:var(--pri);font-size:.8rem;font-weight:600;list-style:none}.help summary::-webkit-details-marker{display:none}.help summary::before{content:"?";display:inline-grid;place-items:center;width:17px;height:17px;border:1px solid currentColor;border-radius:50%;font-size:.7rem}.help[open] summary{margin-bottom:6px}.help .small{padding:6px 0}
 </style>
 </head>
 <body>
@@ -795,6 +796,7 @@ const fmt = (v, d=0) => v==null ? '—' : Number(v).toLocaleString('ja-JP', {max
 const sgn = v => (v>0?'+':v<0?'−':'±') + fmt(Math.abs(v));
 const WD = ['日','月','火','水','木','金','土'];
 const dlabel = s => { const d = Calc.parseDate(s); return `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`; };
+const help = (content, title='詳しく見る') => `<details class="help"><summary>${title}</summary><div class="small">${content}</div></details>`;
 
 const ui = {tab:'dash', date:Calc.today(), mview:'food', exq:'', exfilter:'all', exform:null, exImport:null, exmap:null, exmapq:'', dview:'chart', aview:'bal', lift:'', rep:{period:'30', detail:true, body:true}, range:7, calMonth:null, calFor:null, mform:null, wform:null, fform:null};
 const newMform = () => ({meal:'breakfast', foodId:'', mode:'amount', amount:'', manualName:'', manualKcal:'', manualProtein:'', manualFat:'', manualCarbs:'', note:'', editId:null});
@@ -816,12 +818,12 @@ function viewDash(){
   const d = ui.date, {cond, locked} = Store.condFor(d), b = Calc.dayBalance(d, Store.getDay(d), cond), st = STATUS[b.status];
   let head;
   if (b.status==='insufficient') head = `<div class="note err">判定に必要な情報が不足: ${esc(b.missing.join('、'))}。「設定」で入力してください。</div>`;
-  else if (b.status==='unrecorded') head = `<span class="badge ${st.c}">${st.t}</span><div class="small">食事が未記録の日は、摂取0kcalとして判定しません。</div>`;
+  else if (b.status==='unrecorded') head = `<span class="badge ${st.c}">${st.t}</span>`;
   else {
     const label = b.status==='provisional' ? `暫定 ${b.diff>0?'オーバー':'アンダー'}傾向` : st.t;
     head = `<span class="badge ${b.status==='provisional'?(b.diff>0?'over':'under'):st.c}">${label}</span>
       <div class="big ${b.status==='provisional'?'prov':st.c}">${sgn(b.diff)} kcal</div>
-      <div class="small">差分 = 摂取 − 推定総消費（許容幅 ±${fmt(cond.tol)}kcal 以内なら「ほぼ維持」）${b.status==='provisional'?'<br>食事記録が未完了のため、これまでの記録分のみの暫定値です。':''}</div>`;
+      ${help(`差分 = 摂取 − 推定総消費。±${fmt(cond.tol)}kcal 以内は「ほぼ維持」です。${b.status==='provisional'?'食事記録が未完了のため暫定値です。':''}`,'収支について')}`;
   }
   const rows = b.status==='insufficient' ? '' : `
     <div class="tiles"><div class="tile"><span>摂取${Store.getDay(d).mealsComplete?'':'（記録中）'}</span><b>${fmt(b.intake)}</b><small>kcal</small></div><div class="tile"><span>推定総消費</span><b>${fmt(b.total)}</b><small>kcal</small></div></div>
@@ -832,16 +834,15 @@ function viewDash(){
       <tr><td>筋トレによる追加消費<div class="small">安静分を除いた正味</div></td><td class="n">+${fmt(b.exercise)} kcal${b.exerciseUncalculated?`<div class="small">未計算 ${b.exerciseUncalculated}件を除く</div>`:''}</td></tr>
       <tr class="sum"><td>1日の推定総消費</td><td class="n">${fmt(b.total)} kcal</td></tr>
     </table>`;
-  const cinfo = b.status==='insufficient' ? '' : (b.exerciseUncalculated ? `<div class="note">筋トレの<b>未計算 ${b.exerciseUncalculated}件</b>（運動強度が未設定）。追加消費には算入されていないため、差分は実際より多めに出る可能性があります。「日次記録」で強度を選んでください。</div>` : '') + `<div class="small">計算条件: 体重 ${fmt(cond.weightKg,1)}kg・${esc(Calc.ACTIVITY.find(a=>a.id===cond.activityId).label)}・${locked?'この日に保存済みの条件':'現在の設定（記録すると保存されます）'}</div>`;
-  const p = b.pfc, pfc = p.complete && p.ratio ? `<div class="card"><h2>PFCバランス</h2><div class="big ok">${p.score}<small> / 100</small></div><div class="small">目安 P 25% / F 25% / C 50% との近さ（栄養素のカロリー比）</div><div class="pfc-tiles"><div class="tile"><span>P</span><b>${fmt(p.protein,1)}g</b><small>${fmt(p.ratio.protein,0)}%</small></div><div class="tile"><span>F</span><b>${fmt(p.fat,1)}g</b><small>${fmt(p.ratio.fat,0)}%</small></div><div class="tile"><span>C</span><b>${fmt(p.carbs,1)}g</b><small>${fmt(p.ratio.carbs,0)}%</small></div></div><div style="display:flex;height:14px;border-radius:8px;overflow:hidden;background:#e5e7eb"><i style="width:${p.ratio.protein}%;background:#34c759"></i><i style="width:${p.ratio.fat}%;background:#f59e0b"></i><i style="width:${p.ratio.carbs}%;background:#3b82f6"></i></div></div>` : `<div class="card"><h2>PFCバランス</h2><div class="small">P・F・Cがすべて入力された食事を登録すると、栄養素の合計・比率・バランススコアを表示します。過去の食事はPFC未入力のまま保持されます。</div></div>`;
+  const cinfo = b.status==='insufficient' ? '' : (b.exerciseUncalculated ? `<div class="note">筋トレの未計算 ${b.exerciseUncalculated}件は収支に含まれていません。日次記録で強度を設定してください。</div>` : '') + help(`体重 ${fmt(cond.weightKg,1)}kg・${esc(Calc.ACTIVITY.find(a=>a.id===cond.activityId).label)}・${locked?'この日に保存済みの条件':'現在の設定（記録すると保存）'}。消費カロリーと収支は推定値です。`,'計算条件');
+  const p = b.pfc, pfc = p.complete && p.ratio ? `<div class="card"><h2>PFCバランス</h2><div class="big ok">${p.score}<small> / 100</small></div><div class="pfc-tiles"><div class="tile"><span>P</span><b>${fmt(p.protein,1)}g</b><small>${fmt(p.ratio.protein,0)}%</small></div><div class="tile"><span>F</span><b>${fmt(p.fat,1)}g</b><small>${fmt(p.ratio.fat,0)}%</small></div><div class="tile"><span>C</span><b>${fmt(p.carbs,1)}g</b><small>${fmt(p.ratio.carbs,0)}%</small></div></div><div style="display:flex;height:14px;border-radius:8px;overflow:hidden;background:#e5e7eb"><i style="width:${p.ratio.protein}%;background:#34c759"></i><i style="width:${p.ratio.fat}%;background:#f59e0b"></i><i style="width:${p.ratio.carbs}%;background:#3b82f6"></i></div>${help('スコアは栄養素のカロリー比 P 25% / F 25% / C 50% との近さです。','スコアについて')}</div>` : `<div class="card"><h2>PFCバランス</h2><div class="small">${!b.mealCount?'食事記録がありません。':!p.complete?'PFC未入力の食事があります。':'PFCの合計が0のため比率を表示できません。'}</div>${help('すべての食事にP・F・Cを入力すると表示されます。')}</div>`;
   return `${dateBar()}
-    <div class="card"><h2>${esc(d)} の収支</h2>${head}${rows}${cinfo}
-      <div class="note">消費カロリーと収支は推定値であり、実測値ではありません。</div></div>
+    <div class="card"><h2>${esc(d)} の収支</h2>${head}${rows}${cinfo}</div>
     ${pfc}
     <div class="card"><h2>推移</h2>
       <div class="seg">${[['chart','グラフ'],['cal','カレンダー']].map(([k,l])=>`<button data-act="dview" data-id="${k}" class="${ui.dview===k?'on':''}">${l}</button>`).join('')}</div>
       ${ui.dview==='cal' ? calendar() : `<h3>直近7日間</h3>${chart()}
-      <div class="small">棒は差分（上=オーバー、下=アンダー）。破線枠は暫定。“—”は未記録・情報不足で、0kcalとは区別しています。それ以前はカレンダーで確認できます。</div>`}</div>
+      ${help('棒は差分（上=オーバー、下=アンダー）。破線は暫定、「—」は未記録・情報不足です。','グラフの見方')}`}</div>
     ${viewAnalysis()}`;
 }
 const SHORT = {over:'オーバー',under:'アンダー',maintain:'維持',provisional:'暫定',unrecorded:'未記録',insufficient:'情報不足'};
@@ -858,7 +859,7 @@ function anBalance(){
     return `<tr><td>直近${n}日<div class="small">判定済み ${j.length}日</div></td><td class="n">${j.length?sgn(sum)+' kcal':'—'}</td><td class="n">${j.length?(sum>0?'+':sum<0?'−':'±')+fmt(Math.abs(sum)/7200,2)+' kg':'—'}</td></tr>`;
   }).join('');
   return `<table><tr><th>期間（${esc(dlabel(ui.date))}まで）</th><th class="n">累積差分</th><th class="n">体脂肪換算</th></tr>${rows}</table>
-    <div class="small">食事記録完了の日だけを合算（未完了・未記録・情報不足は除外）。体重換算は「7,200kcal≈1kg」の一般的な目安で、実際の体重変化とは一致しません。</div>`;
+    ${help('食事記録完了の日だけを合算。体脂肪換算は7,200kcal≈1kgの目安で、実際の体重変化とは一致しません。','集計について')}`;
 }
 function anWeight(){
   const N = 30, days = []; for (let i=N-1;i>=0;i--) days.push(Calc.addDays(ui.date,-i));
@@ -894,7 +895,7 @@ function anLift(){
   return `<label>種目</label><select data-f="lift" data-rerender>${list.map(n=>`<option ${n===ui.lift?'selected':''}>${esc(n)}</option>`).join('')}</select>
     <table><tr><th>日付</th><th class="n">最大重量</th><th class="n">推定1RM</th><th class="n">ボリューム</th></tr>
     ${shown.map((r,i)=>{ const p = shown[i+1]; return `<tr><td>${esc(dshort(r.d))}</td><td class="n">${fmt(r.max,1)}kg${arrow(r.max,p&&p.max)}</td><td class="n">${fmt(r.rm,1)}kg${arrow(r.rm,p&&p.rm)}</td><td class="n">${fmt(r.vol)}kg${arrow(r.vol,p&&p.vol)}</td></tr>`; }).join('')}</table>
-    <div class="small">最新12回分。ボリューム=重量×回数×セットの合計、推定1RM=重量×(1+回数/30)（Epley式・目安）。↑↓は前回比。種目名が完全一致するものを集計します。</div>`;
+    ${help('最新12回分。ボリュームは重量×回数×セットの合計、推定1RMはEpley式の目安です。↑↓は前回比。','集計について')}`;
 }
 const LBL = s => (s==='provisional'||s==='insufficient') ? '' : SHORT[s];
 const dshort = s => { const d = Calc.parseDate(s); return `${d.getMonth()+1}/${d.getDate()}`; };
@@ -931,7 +932,7 @@ function calendar(){
   }
   return `<div class="calnav"><button data-act="cal-prev" aria-label="前月">◀</button><b>${y}年${m}月</b><button data-act="cal-next" aria-label="翌月">▶</button></div>
     ${stats(bs)}<div class="cal">${WD.map(w=>`<div class="wd">${w}</div>`).join('')}${cells.join('')}</div>
-    <div class="small">各日の数字は差分(kcal)。タップでその日を日別表示に選択できます。推移の基準と太枠は常に今日です。</div>`;
+    ${help('各日の数字は差分(kcal)。タップするとその日を選択できます。太枠は今日です。','カレンダーの見方')}`;
 }
 function dateBar(){
   return `<div class="datebar"><button data-act="date-prev" aria-label="前日">◀</button><input type="date" data-f="date" value="${esc(ui.date)}"><button data-act="date-next" aria-label="翌日">▶</button><button data-act="today">今日</button></div>`;
@@ -957,7 +958,7 @@ function viewDaily(){
   <div class="card"><h2>体重・食事記録の状態</h2>
     <label>この日の体重 (kg)${w&&w.date!==d?`（未入力のため ${esc(w.date)} の値を使用）`:''}</label>
     <div class="row"><input type="number" inputmode="decimal" step="0.1" id="wt" value="${Store.data.weights[d]??''}" placeholder="${w?fmt(w.kg,1):'例: 体重を入力'}"><button data-act="save-weight">体重を保存</button></div>
-    <div class="opt"><input type="checkbox" id="complete" data-act="toggle-complete" ${day.mealsComplete?'checked':''}><label for="complete">食事記録完了（この日の食事をすべて入力済み）<br><span class="small">未完了の間は収支を「暫定」表示にします</span></label></div>
+    <div class="opt"><input type="checkbox" id="complete" data-act="toggle-complete" ${day.mealsComplete?'checked':''}><label for="complete">この日の食事記録を完了</label></div>
     <div class="small">摂取 ${fmt(b.intake)} kcal / ${b.status==='insufficient'?'判定に必要な情報が不足':STATUS[b.status].t}${b.diff!=null?'（差分 '+sgn(b.diff)+'）':''}</div>
   </div>
 
@@ -980,14 +981,13 @@ function viewDaily(){
   </div>
 
   <div class="card"><h2>筋トレ（Hevy）</h2>
-    <div class="note">トレーニング内容（種目・重量・回数・セット）はHevyで記録します。このアプリではHevyの記録を読み取り専用で表示します。変更したい場合は<b>Hevyで編集して再同期</b>してください。運動強度・消費kcal・補正メモだけは、このアプリで補正でき、再同期後も保持されます。</div>
-    ${hevyList || `<div class="small">この日のHevy記録はまだありません。${Api.available ? '設定画面でHevyの連携状態を確認して同期してください。' : '設定画面でブラウザ直接連携の接続テストを行ってください。'}</div>`}
+    ${help('トレーニング内容はHevyで編集して再同期してください。運動強度・消費kcal・補正メモはこのアプリで変更できます。','Hevy連携について')}
+    ${hevyList || `<div class="small">この日のHevy記録はありません。</div>`}
     ${hevyAdjustForm()}
     ${legacyList ? `<details><summary>過去の手入力記録（${legacyWorkouts.length}件）</summary><div class="small" style="margin:8px 0">互換性のため表示・収支計算・バックアップには残ります。新規作成や編集はできません。</div>${legacyList}</details>` : ''}
     <table><tr class="sum"><td>筋トレ追加消費 合計</td><td class="n">${b.exercise==null?'—':fmt(b.exercise)+' kcal'}</td></tr></table>
   </div>
-  <div class="card"><div class="small">計算条件の保存: 記録するとその日の体重・設定が保存され、後から設定を変えても過去日は変わりません。</div>
-    <div class="btns"><button data-act="refresh-cond">この日の条件を現在の設定で更新</button></div></div>`;
+  <div class="card"><div class="btns"><button data-act="refresh-cond">この日の条件を現在の設定で更新</button></div>${help('記録時の体重・設定を保存しているため、設定変更だけでは過去日の収支は変わりません。','計算条件について')}</div>`;
 }
 function mealCalc(){
   const mf = ui.mform, food = Store.data.foods.find(f=>f.id===mf.foodId);
@@ -1021,7 +1021,7 @@ function viewExMaster(){
   const all = Store.data.exercises, hev = all.filter(e=>e.source==='hevy'), imp = ui.exImport;
   const last = hev.map(e=>e.hevy.fetchedAt).filter(Boolean).sort().pop();
   let h = `<div class="card"><h2>Hevy種目マスタの取り込み</h2>
-    <div class="small">パソコンで <code>tools/fetch_hevy_exercises.py</code> を実行して作る <code>hevy-exercises.json</code> を選びます（アプリからHevyのAPIは呼びません）。同じファイルを再度取り込んでも重複しません。</div>
+    ${help('パソコンで tools/fetch_hevy_exercises.py を実行し、作成した hevy-exercises.json を選びます。同じファイルを再度取り込んでも重複しません。','取り込み方法')}
     <div class="btns"><button class="pri" data-act="ex-import-open">Hevy種目マスタを取り込む</button></div>
     <input type="file" id="exfile" accept="application/json,.json" hidden>
     <div class="small">取り込み済み: Hevy ${hev.length}件・最終取得 ${fdt(last)}</div>
@@ -1068,7 +1068,7 @@ function viewExMaster(){
     <div class="btns"><button data-act="ex-new">手入力種目を追加</button></div></div>`;
   const names = [...Ex.recordNames(Store.data.days).entries()].sort((a,b)=>b[1]-a[1]);
   h += `<div class="card"><h2>既存の種目とHevy種目の対応</h2>
-    <div class="small">これまでの記録に使った種目名です。候補は名前と器具で絞り込んでいますが、<b>自動では確定しません</b>。Hevyの種目名は英語のため、日本語名の種目は「別名」に英語名を入れるか、検索で探してください。対応を確定しても、既存の記録・計算結果は変わりません。</div>
+    ${help('記録に使った種目名とHevyの種目を対応づけます。候補は自動確定されず、確定しても既存の記録や計算結果は変わりません。','対応づけについて')}
     ${names.slice(0,100).map(([name,count])=>{
       const s = Ex.linkState(name, all), badge = {confirmed:'<span class="tag ok">確認済み</span>', candidate:`<span class="tag warn">候補あり(${s.cands?s.cands.length:0})</span>`, unmapped:'<span class="tag">未対応</span>'}[s.state];
       const open = ui.exmap===name;
@@ -1108,17 +1108,17 @@ function viewFoods(){
     <label>基準量あたりのカロリー (kcal)</label><input type="number" inputmode="decimal" step="any" data-f="fform.kcal" value="${esc(f.kcal)}">
     <div class="row"><div><label>たんぱく質 P (g)</label><input type="number" inputmode="decimal" step="any" data-f="fform.protein" value="${esc(f.protein)}"></div><div><label>脂質 F (g)</label><input type="number" inputmode="decimal" step="any" data-f="fform.fat" value="${esc(f.fat)}"></div><div><label>炭水化物 C (g)</label><input type="number" inputmode="decimal" step="any" data-f="fform.carbs" value="${esc(f.carbs)}"></div></div>
     <label>メモ（任意）</label><input data-f="fform.note" value="${esc(f.note)}" maxlength="200">
-    <div class="note">P・F・Cをすべて入力したメニューだけが、日別のPFCバランスに反映されます。商品ラベルや公式栄養成分をそのまま入力してください。</div>
+    ${help('すべての食事にP・F・Cを入力すると、日別のPFCバランスが表示されます。商品ラベルや公式栄養成分を参照してください。','PFCについて')}
     ${f.editId?`<div class="opt"><input type="checkbox" id="food-apply-on-save" data-f="fform.applyHistory" data-rerender ${f.applyHistory?'checked':''}><label for="food-apply-on-save">保存と同時に、紐づく過去記録も更新する</label></div>${f.applyHistory?`<label>反映開始日（空欄なら全期間）</label><input type="date" data-f="fform.applyFrom" value="${esc(f.applyFrom)}">`:''}`:''}
     <div class="btns"><button class="pri" data-act="food-save">${f.editId?'更新':'追加'}</button>${f.editId?'<button data-act="food-cancel">キャンセル</button>':''}</div>
-    ${f.editId?`<div class="note"><b>過去の記録に反映</b><br><span class="small">このマスタに紐づく ${linked} 件の記録を、現在のkcal・PFC・名称・単位で再計算します。空欄なら全期間、日付を指定するとその日以降だけを更新します。</span><div class="row"><input id="food-apply-from" type="date"><button data-act="food-apply-history" data-id="${f.editId}">過去記録へ反映</button></div></div>`:''}</div>
+    ${f.editId?`<div class="note"><b>過去の記録に反映（${linked}件）</b><div class="row"><input id="food-apply-from" type="date" aria-label="反映開始日"><button data-act="food-apply-history" data-id="${f.editId}">過去記録へ反映</button></div>${help('保存済みのマスタ値で再計算します。開始日が空欄なら全期間、指定するとその日以降が対象です。')}</div>`:''}</div>
   <div class="card"><h2>登録済み（${foods.length}件）</h2>
-    ${[...grouped].sort((a,b)=>a[0].localeCompare(b[0],'ja')).map(([path,items])=>`<h3>${esc(path)} <span class="small">${items.length}件</span></h3>${items.sort((a,b)=>a.name.localeCompare(b.name,'ja')).map(x=>`<div class="item"><div><b>${esc(x.name)}</b><br><span class="small">${fmt(x.baseAmount,2)}${esc(x.unit)} = ${fmt(x.kcal)} kcal ・ P${x.protein==null?'—':fmt(x.protein,1)} F${x.fat==null?'—':fmt(x.fat,1)} C${x.carbs==null?'—':fmt(x.carbs,1)}g${x.note?' ・ '+esc(x.note):''}</span></div>
+    ${[...grouped].sort((a,b)=>a[0].localeCompare(b[0],'ja')).map(([path,items])=>`<h3>${esc(path)} <span class="small">${items.length}件</span></h3>${items.sort((a,b)=>a.name.localeCompare(b.name,'ja')).map(x=>`<div class="item"><div><b>${esc(x.name)}</b><br><span class="small">${fmt(x.baseAmount,2)}${esc(x.unit)} = ${fmt(x.kcal)} kcal ・ P${x.protein==null?'—':fmt(x.protein,1)} F${x.fat==null?'—':fmt(x.fat,1)} C${x.carbs==null?'—':fmt(x.carbs,1)}g</span></div>
       <div class="acts"><button class="sm" data-act="food-edit" data-id="${x.id}">編集</button><button class="sm danger" data-act="food-del" data-id="${x.id}">削除</button></div></div>`).join('') || '<div class="small">未登録です</div>'}
     `).join('') || '<div class="small">未登録です</div>'}
     <div class="btns"><button data-act="food-sample">参考サンプルを追加</button><button data-act="food-export">マスタをエクスポート</button><button data-act="food-import">マスタをインポート</button></div>
     <input type="file" id="foodfile" accept="application/json,.json" hidden>
-    <div class="small">サンプルは日本食品標準成分表（八訂）等に基づく概算の<b>参考値</b>です。商品・調理法で異なるため、必ず実際の値に編集してください。</div></div>`;
+    ${help('サンプルは食品成分表等に基づく参考値です。商品・調理法に合わせて編集してください。','参考値について')}</div>`;
 }
 const SAMPLE_FOODS = [
   {category:'home', subcategory:'主食', name:'ごはん（炊飯後）', baseAmount:100, unit:'g', kcal:156, protein:2.5, fat:0.3, carbs:37.1, note:'参考値: 精白米めし'},
@@ -1252,37 +1252,36 @@ function seedBasicFoods(){
 function viewSettings(){
   const s = Store.data.settings;
   return `<div class="card"><h2>身体情報</h2>
-    <div class="note">初期状態では何も設定していません。体重は「日次記録」で日付ごとに入力します。</div>
     <div class="row"><div><label>身長 (cm)</label><input type="number" inputmode="decimal" step="0.1" id="s-h" value="${s.heightCm??''}"></div>
     <div><label>性別（基礎代謝式に必要）</label><select id="s-sex"><option value="">選択してください</option><option value="male" ${s.sex==='male'?'selected':''}>男性</option><option value="female" ${s.sex==='female'?'selected':''}>女性</option></select></div></div>
     <label>生年月日</label><input type="date" id="s-b" value="${esc(s.birthDate)}">
     <h3>日常活動レベル（筋トレは含めない）</h3>
-    ${Calc.ACTIVITY.map(a=>`<div class="opt"><input type="radio" name="act" id="act-${a.id}" value="${a.id}" ${s.activityId===a.id?'checked':''}><label for="act-${a.id}"><b>${a.label}（×${a.pal}）</b><br><span class="small">${a.ex}</span></label></div>`).join('')}
+    ${Calc.ACTIVITY.map(a=>`<div class="opt"><input type="radio" name="act" id="act-${a.id}" value="${a.id}" ${s.activityId===a.id?'checked':''}><label for="act-${a.id}"><b>${a.label}（×${a.pal}）</b></label></div>`).join('')}
+    ${help(Calc.ACTIVITY.map(a=>`<b>${a.label}:</b> ${a.ex}`).join('<br>'),'活動レベルの目安')}
     <h3>判定</h3>
     <label>「ほぼ維持」の許容幅 (±kcal)</label><input type="number" inputmode="numeric" id="s-tol" value="${s.tolerance}">
-    <div class="small">現在: 差分が ±${fmt(s.tolerance)}kcal 以内なら「ほぼ維持」</div>
     <div class="btns"><button class="pri" data-act="settings-save">設定を保存</button></div>
-    <div class="small">設定を変えても、すでに記録した日の計算条件は変わりません（日次記録の「条件を更新」で個別に反映）。</div></div>
+    ${help('体重は日次記録で入力します。設定を変えても記録済み日の条件は変わりません。日次記録から更新できます。','設定について')}</div>
 
   ${accountCard()}${hevyCard()}
   <div class="card"><h2>データ入出力</h2>
     <div class="btns"><button data-act="export-all">全データをバックアップ(JSON)</button><button data-act="import-all">バックアップから復元</button><button class="danger" data-act="reset">全データを削除</button></div>
     <input type="file" id="allfile" accept="application/json,.json" hidden>
-    <div class="small">データはこの端末のブラウザ内にのみ保存されます。Safariのサイトデータ削除で消えるため、定期的にバックアップしてください。</div></div>
+    <div class="small">データはこの端末に保存されます。定期的にバックアップしてください。</div></div>
 
   <div class="card"><h2>PDFサマリー（共有用）</h2>
     <label>期間</label><select data-f="rep.period">${[['7','直近7日'],['14','直近14日'],['30','直近30日'],['month','今月'],['prev','先月'],['all','全期間（記録のある日のみ）']].map(([v,l])=>`<option value="${v}" ${ui.rep.period===v?'selected':''}>${l}</option>`).join('')}</select>
     <div class="opt"><input type="checkbox" id="rep-detail" data-f="rep.detail" ${ui.rep.detail?'checked':''}><label for="rep-detail">食事・筋トレの詳細を含める</label></div>
-    <div class="opt"><input type="checkbox" id="rep-body" data-f="rep.body" ${ui.rep.body?'checked':''}><label for="rep-body">身体情報（身長・体重・年齢・性別）を含める<br><span class="small">外すとこれらは表示しません</span></label></div>
+    <div class="opt"><input type="checkbox" id="rep-body" data-f="rep.body" ${ui.rep.body?'checked':''}><label for="rep-body">身体情報（身長・体重・年齢・性別）を含める</label></div>
     <div class="btns"><button class="pri" data-act="rep-open">プレビューを開く</button></div>
-    <div class="small">プレビュー画面の「PDF保存・印刷」で、端末の印刷メニューからPDFとして保存・共有できます（iPhoneは印刷プレビューを拡大→共有）。</div></div>
+    ${help('プレビュー画面の「PDF保存・印刷」から保存・共有できます。iPhoneは印刷プレビューを拡大して共有してください。','PDFの保存方法')}</div>
 
   <div class="card"><h2>CSV出力（分析用）</h2>
     <div class="btns" style="margin:0"><button data-act="csv" data-id="daily">日次サマリー</button><button data-act="csv" data-id="meals">食事記録</button><button data-act="csv" data-id="sessions">筋トレセッション</button><button data-act="csv" data-id="exercises">筋トレ種目</button></div>
-    <div class="small">UTF-8(BOM付き)・全期間・1行目はヘッダー。日次サマリーはダッシュボードと同じ値（体重・基礎代謝・消費・摂取・差分・判定 status）です。status: over / under / maintain / provisional(暫定) / unrecorded(未記録) / insufficient(情報不足)。差分は摂取−推定総消費。空欄は「値なし」を表し0ではありません。筋トレの消費kcalはセッションCSVにのみあり、種目CSVとはsession_idで結合します（種目側にkcalは持たせず二重計上を防止）。</div></div>
+    ${help('UTF-8（BOM付き）、全期間を出力します。空欄は値なしで、0ではありません。筋トレ消費kcalはセッションCSVにのみ含みます。','CSVについて')}</div>
 
   <div class="card"><h2>計算方法・出典</h2>
-    <details open><summary>全体の式</summary><pre>推定総消費 = 基礎代謝 × 活動係数 + 筋トレ追加消費
+    <details><summary>全体の式</summary><pre>推定総消費 = 基礎代謝 × 活動係数 + 筋トレ追加消費
 差分 = 摂取 − 推定総消費（正=オーバー / 負=アンダー）
 判定: |差分| ≤ 許容幅 → ほぼ維持</pre></details>
     <details><summary>基礎代謝: Mifflin-St Jeor式</summary><pre>男性: 10×体重(kg) + 6.25×身長(cm) − 5×年齢 + 5
@@ -1572,8 +1571,8 @@ function hevyCard(){
   const card = (inner) => `<div class="card"><h2>Hevy連携</h2>${inner}</div>`;
   if (!Api.available) {
     const r = DirectHevy.result, directReady = !!(DirectHevy.endpointResults?.ok || Store.data.hevy.directApiVerified);
-    return card(`<div class="note"><b>ブラウザ直接連携の接続テスト</b>（GitHub PagesなどHTTPSの静的配信専用）</div>
-      <div class="small">Hevy公式APIへのブラウザ通信で、CORSのプリフライトと <code>GET /v1/user/info</code> を検証します。この段階では同期・取得・保存は行いません。</div>
+    return card(`<div class="small">ブラウザ直接連携</div>
+      ${help('接続テストではHevy APIへの通信を検証します。この段階では同期・保存は行いません。','連携について')}
       <label>Hevy APIキー</label><input id="hv-direct-key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(DirectHevy.key)}" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
       <div class="btns"><button class="pri" data-act="hv-direct-test" ${DirectHevy.testing?'disabled':''}>${DirectHevy.testing?'接続テスト中...':'接続テスト'}</button></div>
       ${r ? (r.ok ? `<div class="note">接続成功: <b>${esc(r.account.name||r.account.username||'Hevyアカウント')}</b>${r.account.username?'（'+esc(r.account.username)+'）':''}<br>このGitHub Pagesのオリジンから、CORSプリフライトと本リクエストが成功しました。</div>
@@ -1586,12 +1585,12 @@ function hevyCard(){
         <label>集計タイムゾーン</label><input id="hv-tz" list="tzlist" value="${esc(Store.data.settings.timezone)}" autocapitalize="off"><datalist id="tzlist"><option>Asia/Tokyo</option><option>UTC</option><option>America/New_York</option><option>Europe/London</option></datalist>
         <label>取り込み時の既定の運動強度</label><select id="hv-int"><option value="">未設定（強度を選ぶまで「未計算」）</option>${Calc.INTENSITY.map(i=>`<option value="${i.id}" ${Store.data.settings.hevyDefaultIntensity===i.id?'selected':''}>${i.label}（MET ${i.met}）</option>`).join('')}</select>
         <div class="btns"><button data-act="hv-save-prefs">設定を保存</button><button data-act="hv-apply-default">未計算のHevy記録に既定強度を適用</button></div>
-        <div class="small">キーは再読み込みまでのメモリだけに保持します。同期カーソル、取り込み済み記録、補正値はこの端末のブラウザ保存領域に保存されます。ブラウザ内のスクリプトから読み取れるため、サーバー側の秘密保管と同等ではありません。</div>` : ''}
+        ${help('キーは再読み込みまでメモリに保持します。同期情報や記録はこの端末のブラウザに保存されます。','データの保存について')}` : ''}
       ${DirectHevy.endpointResults&&!DirectHevy.endpointResults.ok ? `<div class="note err">追加検証に失敗: ${esc(DirectHevy.endpointResults.message)}</div>` : ''}
-      <div class="small">キーはページを閉じる・再読み込みするまでのメモリにだけ置きます。端末保存、サーバー送信、ログ出力、Gitへの書き込みはしません。</div>`);
+      ${help('キーはページを閉じるか再読み込みするまでメモリに保持します。端末やサーバーには保存しません。','APIキーについて')}`);
   }
   const st = Hevy.st, s = Store.data.settings, H = Store.data.hevy;
-  const common = `<div class="small">非公式の連携です（Hevy公認・提供許諾取得済みではありません）。APIはHevy Proの利用者向けで、利用条件はHevy公式で確認してください。Hevyへ記録を書き込むことはありません。</div>`;
+  const common = help('非公式の読み取り専用連携です。APIはHevy Pro利用者向けです。利用条件はHevy公式で確認してください。','Hevy連携について');
   const keyForm = `<label>Hevy APIキー</label>
     <input id="hv-key" data-f="hv.keyDraft" type="${ui.hv.show?'text':'password'}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(ui.hv.keyDraft)}" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
     <div class="opt"><input type="checkbox" id="hv-show" data-f="hv.show" data-rerender ${ui.hv.show?'checked':''}><label for="hv-show">入力中のキーを表示</label></div>
@@ -1614,9 +1613,9 @@ function hevyCard(){
     <div class="row"><select data-f="hv.days">${[['180','半年'],['365','1年'],['730','2年'],['1095','3年']].map(([v,l])=>`<option value="${v}" ${ui.hv.days===v?'selected':''}>直近${l}まで</option>`).join('')}</select><button data-act="hv-backfill" ${Hevy.syncing?'disabled':''}>追加で取り込む</button></div>
     <h3>日別集計と消費カロリー</h3>
     <label>集計タイムゾーン</label><input id="hv-tz" list="tzlist" value="${esc(s.timezone)}" autocapitalize="off"><datalist id="tzlist"><option>Asia/Tokyo</option><option>UTC</option><option>America/New_York</option><option>Europe/London</option></datalist>
-    <div class="small">開始時刻をこのタイムゾーンの日付に変換して集計します。日をまたぐトレーニングは<b>開始日</b>に集計します。変更は以後の取り込みから適用され、取り込み済みの記録は変わりません。</div>
+    ${help('トレーニングの開始日で集計します。変更は以後の取り込みから適用されます。','タイムゾーンについて')}
     <label>取り込み時の既定の運動強度</label><select id="hv-int"><option value="">未設定（強度を選ぶまで「未計算」）</option>${Calc.INTENSITY.map(i=>`<option value="${i.id}" ${s.hevyDefaultIntensity===i.id?'selected':''}>${i.label}（MET ${i.met}）</option>`).join('')}</select>
-    <div class="note">Hevyの記録には運動強度が含まれません。消費カロリーは Hevy の<b>開始〜終了の経過時間（休憩を含む）</b>×強度METで推定します。強度が決まるまでは<b>0kcalではなく「未計算」</b>とし、収支の追加消費には算入しません。重量×回数からの按分や種目別の加算はしません。</div>
+    <div class="small">強度が未設定の記録は収支に含まれません。</div>${help('消費は休憩を含む経過時間と強度METから推定します。種目別の消費は加算しません。','消費カロリーについて')}
     <div class="btns"><button data-act="hv-save-prefs">設定を保存</button><button data-act="hv-apply-default">未計算のHevy記録に既定強度を適用</button></div>
     ${Hevy.disc?`<h3>連携解除</h3><div class="note">アプリ（サーバー）に保存したキーを削除し、自動同期を止めます。<b>Hevy側のキーの失効は行われません</b>。不要になったキーはHevyの設定画面で失効させてください。</div>
       <div class="opt"><input type="radio" name="hvdel" id="hvdel-k" value="keep" checked><label for="hvdel-k">取得済みのHevy履歴は保持する</label></div>
