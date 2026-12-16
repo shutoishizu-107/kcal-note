@@ -1385,7 +1385,7 @@ function viewSettings(){
     <div class="opt"><input type="checkbox" id="rep-detail" data-f="rep.detail" ${ui.rep.detail?'checked':''}><label for="rep-detail">食事・筋トレの詳細を含める</label></div>
     <div class="opt"><input type="checkbox" id="rep-body" data-f="rep.body" ${ui.rep.body?'checked':''}><label for="rep-body">身体情報（身長・体重・年齢・性別）を含める</label></div>
     <div class="btns"><button class="pri" data-act="rep-open">サマリーを開く</button></div>
-    ${help('プレビュー画面の「PDF保存・印刷」から保存・共有できます。iPhoneは印刷プレビューを拡大して共有してください。','PDFの保存方法')}</div>
+    ${help('「PDFを作成」を押した後、「PDFを共有・保存」からファイルに保存できます。','PDFの保存方法')}</div>
 
   <div class="card"><h2>CSV出力（分析用）</h2>
     <div class="btns" style="margin:0"><button data-act="csv" data-id="daily">日次サマリー</button><button data-act="csv" data-id="meals">食事記録</button><button data-act="csv" data-id="sessions">筋トレセッション</button><button data-act="csv" data-id="exercises">筋トレ種目</button></div>
@@ -1446,7 +1446,7 @@ function buildReport(){
   const chart = dates.map(d=>{const r=byDate.get(d), b=r&&r.b, valid=b&&['over','under','maintain'].includes(b.status), height=valid?Math.max(3,Math.round(Math.abs(b.diff)/maxDiff*65)):0;
     return `<button class="report-day" data-act="rep-day" data-date="${esc(d)}" data-description="${esc(dayText(d))}" aria-label="${esc(dayText(d))}" aria-pressed="${d===selected}">${valid?`<span class="report-bar ${b.status}" style="${b.diff>=0?'bottom':'top'}:50%;height:${height}px"></span>`:'<span class="report-missing"></span>'}<span class="report-date" aria-hidden="true">${Number(d.slice(5,7))}/${Number(d.slice(8,10))}</span></button>`; }).join('');
   const visualPfc = pfcRatio ? `<div class="report-pfc-bar" aria-hidden="true"><span style="width:${pfcRatio.protein}%;background:#34c759"></span><span style="width:${pfcRatio.fat}%;background:#f59e0b"></span><span style="width:${pfcRatio.carbs}%;background:#3b82f6"></span></div><div class="report-pfc-labels"><span>P ${fmt(pfcRatio.protein)}%</span><span>F ${fmt(pfcRatio.fat)}%</span><span>C ${fmt(pfcRatio.carbs)}%</span></div><div class="report-caption">PFCが揃った ${pfcRows.length} / ${pfcMealDays} 食事記録日で集計</div>` : '<div class="report-caption">PFCが揃った食事記録日がありません。</div>';
-  let h = `<div class="rbar"><button class="pri" data-act="rep-print">PDF保存・印刷</button><button data-act="rep-close">閉じる</button></div>
+  let h = `<div class="rbar"><button class="pri" data-act="rep-create">PDFを作成</button><button data-act="rep-close">閉じる</button></div><div class="small" id="pdf-status" role="status"></div>
     <div class="report-wrap"><div class="report-hero"><div class="report-kicker">CALORIE BALANCE</div><h1>収支の、流れを見る。</h1><div class="report-sub">${from} — ${to}</div><div style="margin-top:20px" class="report-sub">1日あたりの平均差分</div><div class="report-big">${n?sgn(avg(r=>r.b.diff)):'—'} <small>kcal / 日</small></div><div class="report-metrics"><div>摂取平均<strong>${n?fmt(avg(r=>r.b.intake)):'—'}</strong>kcal</div><div>推定消費平均<strong>${n?fmt(avg(r=>r.b.total)):'—'}</strong>kcal</div><div>集計対象<strong>${n}日</strong>/ ${dates.length}日</div></div></div>
     <div class="report-panel"><h2>日々の収支</h2><div class="report-caption">中央が ±0 kcal。左右にスクロール、タップで詳細。</div><div class="report-chart-scroll"><div class="report-chart">${chart}</div></div><div class="report-legend"><span><i style="background:var(--over)"></i>オーバー</span><span><i style="background:var(--ok)"></i>ほぼ維持</span><span><i style="background:var(--under)"></i>アンダー</span><span><i style="background:var(--line)"></i>未記録・情報不足</span></div><div class="report-day-detail" id="report-day-detail" aria-live="polite">${esc(dayText(selected))}</div></div>
     <div class="report-panel"><h2>栄養のバランス</h2>${visualPfc}</div><div class="report-caption">消費・収支は推定値。入力途中の日も集計に含みます。未記録や情報不足は0として扱いません。</div><details class="report-original"><summary>集計・日別データの詳細</summary>
@@ -1473,6 +1473,88 @@ function buildReport(){
   }
   return h+'</details></div>';
 }
+
+// Render locally with the device's Japanese fonts; the resulting PDF contains page images.
+function createReportPdf(){
+  const [from,to]=repRange(), rep=ui.rep, dates=[];
+  if(rep.period==='all') dates.push(...Csv.dates().filter(d=>d>=from&&d<=to));
+  else for(let d=from;d<=to;d=Calc.addDays(d,1)) dates.push(d);
+  const rows=dates.map(d=>({d,day:Store.getDay(d),b:balanceOf(d),cond:Store.condFor(d).cond})).filter(r=>r.day.meals.length||r.day.workouts.length||r.day.mealsComplete||Store.data.weights[r.d]!=null);
+  const judged=rows.filter(r=>['over','under','maintain'].includes(r.b.status));
+  const avg=fn=>judged.length?judged.reduce((s,r)=>s+fn(r),0)/judged.length:null;
+  const labels={over:'オーバー',under:'アンダー',maintain:'ほぼ維持',unrecorded:'未記録',insufficient:'情報不足',provisional:'暫定'};
+  const pages=[], width=900,height=1273, left=62, right=width-62, bottom=height-70;
+  let canvas,ctx,y;
+  function finishPage(){if(!canvas) return; const raw=atob(canvas.toDataURL('image/jpeg',.85).split(',')[1]);pages.push({width,height,bytes:Uint8Array.from(raw,c=>c.charCodeAt(0))});canvas.width=0;canvas.height=0;canvas=null;}
+  function newPage(){
+    finishPage();if(pages.length>=100) throw new Error('期間が長すぎます。期間を短くしてお試しください');
+    canvas=document.createElement('canvas'); canvas.width=width; canvas.height=height; ctx=canvas.getContext('2d');
+    if(!ctx) throw new Error('PDFを作成できません');
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height); y=65;
+  }
+  function textLine(text,{size=24,bold=false,color='#1d2923',indent=0}={}){
+    ctx.font=`${bold?'700':'400'} ${size}px -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif`;
+    const content=String(text), chars=Array.from(content);let line=''; const lines=[];
+    for(const ch of chars){const next=line+ch;if(line && ctx.measureText(next).width>right-left-indent){lines.push(line);line=ch;}else line=next;}
+    if(line||!lines.length) lines.push(line);
+    for(const part of lines){if(y+size*1.65>bottom){newPage();ctx.font=`${bold?'700':'400'} ${size}px -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif`;} ctx.fillStyle=color;ctx.fillText(part,left+indent,y);y+=size*1.55;}
+  }
+  function section(title){y+=10;if(y+55>bottom)newPage();textLine(title,{size:29,bold:true,color:'#12684f'});}
+  newPage();textLine('カロリー収支サマリー',{size:38,bold:true});textLine(`${from} ～ ${to}`,{size:23,color:'#566b60'});
+  section('全体');
+  textLine(`平均差分 ${judged.length?sgn(avg(r=>r.b.diff))+' kcal / 日':'—'}   集計 ${judged.length}日 / ${dates.length}日`,{size:25,bold:true});
+  textLine(`摂取平均 ${judged.length?fmt(avg(r=>r.b.intake))+' kcal':'—'}　推定消費平均 ${judged.length?fmt(avg(r=>r.b.total))+' kcal':'—'}`);
+  textLine('消費と収支は推定値。入力途中の日も含みます。',{size:19,color:'#566b60'});
+  if(dates.length){
+    section(rep.period==='all'?'収支推移（末尾30記録日）':'収支推移（末尾30日）');
+    if(y+145>bottom) newPage();
+    const chartDates=dates.slice(-30), lookup=new Map(rows.map(r=>[r.d,r])), bs=chartDates.map(d=>lookup.get(d)), max=Math.max(100,...bs.map(r=>r&&['over','under','maintain'].includes(r.b.status)?Math.abs(r.b.diff):0));
+    const top=y+8, mid=top+55, step=(right-left)/Math.max(chartDates.length,1);ctx.strokeStyle='#d5ddd8';ctx.beginPath();ctx.moveTo(left,mid);ctx.lineTo(right,mid);ctx.stroke();
+    bs.forEach((r,i)=>{const x=left+i*step+step*.25;if(!r||!['over','under','maintain'].includes(r.b.status)){ctx.fillStyle='#cbd3cf';ctx.fillRect(x,mid-2,Math.max(2,step*.35),4);return;}const h=Math.max(2,Math.abs(r.b.diff)/max*48);ctx.fillStyle=r.b.status==='over'?'#bc4d25':r.b.status==='under'?'#1671a9':'#16845b';ctx.fillRect(x,r.b.diff>=0?mid-h:mid,Math.max(2,step*.5),h);});
+    y=top+120;textLine(`${chartDates[0]} ～ ${chartDates[chartDates.length-1]}　中央は ±0 kcal`,{size:18,color:'#566b60'});
+  }
+  const pfc=rows.filter(r=>r.b.pfc.complete&&r.b.pfc.ratio), mealDays=rows.filter(r=>r.day.meals.length).length;
+  section('PFC');
+  if(!pfc.length) textLine('PFCが揃った食事記録日がありません。');
+  else {const totals=pfc.reduce((a,r)=>({p:a.p+r.b.pfc.protein,f:a.f+r.b.pfc.fat,c:a.c+r.b.pfc.carbs}),{p:0,f:0,c:0});textLine(`P ${fmt(totals.p,1)}g　F ${fmt(totals.f,1)}g　C ${fmt(totals.c,1)}g`);textLine(`PFCが揃った ${pfc.length} / ${mealDays} 食事記録日で集計`,{size:19,color:'#566b60'});}
+  if(rep.body){const ws=Object.keys(Store.data.weights).filter(d=>d>=from&&d<=to).sort(); if(ws.length){section('体重');textLine(`${ws[0]}  ${fmt(Store.data.weights[ws[0]],1)} kg → ${ws[ws.length-1]}  ${fmt(Store.data.weights[ws[ws.length-1]],1)} kg`);}}
+  section('日別データ');
+  if(!rows.length) textLine('記録がありません。');
+  rows.forEach(r=>{
+    const ok=['over','under','maintain','provisional'].includes(r.b.status), intake=r.day.meals.length||r.day.mealsComplete?fmt(r.b.intake)+' kcal':'—';
+    textLine(`${r.d}${rep.body&&r.cond.weightKg!=null?'　体重 '+fmt(r.cond.weightKg,1)+' kg':''}　摂取 ${intake}　推定消費 ${r.b.total!=null?fmt(r.b.total)+' kcal':'—'}　差分 ${ok&&r.b.diff!=null?sgn(r.b.diff)+' kcal':'—'}　${labels[r.b.status]||''}`,{size:20,bold:true});
+    if(rep.detail){
+      r.day.meals.forEach(m=>textLine(`${(Calc.MEALS.find(x=>x.id===m.meal)||{}).label||'食事'}: ${m.name}${m.foodId?' '+fmt(m.amount,2)+m.unit:''}　${fmt(m.kcal)} kcal`,{size:19,indent:14}));
+      r.day.workouts.forEach(w=>{const k=Calc.workoutKcal(w,r.cond.weightKg);textLine(`筋トレ: ${w.title||'名称なし'}　${fmt(w.durationMin)}分　${k.reason?'未計算':fmt(k.kcal)+' kcal'}`,{size:19,indent:14});w.exercises.forEach(e=>textLine(`${e.name}　${fmt(e.weightKg,1)}kg × ${fmt(e.reps)}回 × ${fmt(e.sets)}セット`,{size:18,indent:28}));});
+    }
+  });
+  section('計算条件');
+  const last=Store.condFor(to).cond, act=Calc.ACTIVITY.find(a=>a.id===last.activityId);
+  if(rep.body && last.heightCm) textLine(`身長 ${fmt(last.heightCm,1)}cm　性別 ${last.sex==='male'?'男性':last.sex==='female'?'女性':'—'}　年齢 ${last.birthDate?Calc.ageOn(last.birthDate,to)+'歳':'—'}`,{size:20});
+  textLine(`日常活動 ${act?act.label:'未設定'}　ほぼ維持 ±${fmt(last.tol)} kcal`,{size:20});
+  textLine('基礎代謝: Mifflin-St Jeor式　筋トレ: MET法または手入力',{size:20});
+  finishPage();return pdfFromCanvases(pages);
+}
+function pdfFromCanvases(pages){
+  const encoder=new TextEncoder(), chunks=[], offsets=[0]; let length=0;
+  const add=value=>{const bytes=typeof value==='string'?encoder.encode(value):value;chunks.push(bytes);length+=bytes.length;};
+  const object=(id,content)=>{offsets[id]=length;add(`${id} 0 obj\n`);content();add('\nendobj\n');};
+  add('%PDF-1.4\n%local-report\n');
+  object(1,()=>add('<< /Type /Catalog /Pages 2 0 R >>'));
+  object(2,()=>add(`<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_,i)=>`${3+i*3} 0 R`).join(' ')}] >>`));
+  pages.forEach((page,i)=>{
+    const pageId=3+i*3, imageId=pageId+1, contentId=pageId+2;
+    object(pageId,()=>add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>`));
+    const bytes=page.bytes;
+    object(imageId,()=>{add(`<< /Type /XObject /Subtype /Image /Width ${page.width} /Height ${page.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream\n`);add(bytes);add('\nendstream');});
+    const stream='q\n595.28 0 0 841.89 0 0 cm\n/Im0 Do\nQ\n';
+    object(contentId,()=>add(`<< /Length ${encoder.encode(stream).length} >>\nstream\n${stream}endstream`));
+  });
+  const start=length; add(`xref\n0 ${offsets.length}\n0000000000 65535 f \n`); for(let i=1;i<offsets.length;i++) add(`${String(offsets[i]).padStart(10,'0')} 00000 n \n`);
+  add(`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF`);
+  return new Blob(chunks,{type:'application/pdf'});
+}
+let reportPdfFile=null;
 
 /* ---------- バックエンド連携（ログイン・Hevy） ---------- */
 const Api = {
@@ -2206,10 +2288,24 @@ const actions = {
     persist(); toast('設定を保存しました');
   },
   'export-all'(){ download('kcal-backup-'+Calc.today()+'.json', Store.exportAll()); },
-  'rep-open'(){ const r = document.getElementById('report'); r.innerHTML = buildReport(); r.classList.add('on'); r.scrollTop = 0; const scroller=r.querySelector('.report-chart-scroll'); scroller.scrollLeft=scroller.scrollWidth; return 'noRender'; },
+  'rep-open'(){ reportPdfFile=null; const r = document.getElementById('report'); r.innerHTML = buildReport(); r.classList.add('on'); r.scrollTop = 0; const scroller=r.querySelector('.report-chart-scroll'); scroller.scrollLeft=scroller.scrollWidth; return 'noRender'; },
   'rep-day'(el){ document.querySelectorAll('#report .report-day').forEach(b=>b.setAttribute('aria-pressed',String(b===el))); document.getElementById('report-day-detail').textContent=el.dataset.description; return 'noRender'; },
-  'rep-print'(){ const details=document.querySelector('#report .report-original'), wasOpen=details.open; details.open=true; window.print(); details.open=wasOpen; return 'noRender'; },
-  'rep-close'(){ document.getElementById('report').classList.remove('on'); return 'noRender'; },
+  'rep-create'(el){
+    el.disabled=true;const status=document.getElementById('pdf-status');status.textContent='PDFを作成中…';
+    setTimeout(()=>{const report=document.getElementById('report');if(!report.classList.contains('on')||!report.contains(el)) return;try{const blob=createReportPdf();reportPdfFile=new File([blob],`kcal-summary-${Calc.today()}.pdf`,{type:'application/pdf'});el.disabled=false;el.dataset.act='rep-share';el.textContent='PDFを共有・保存';status.textContent='作成しました。もう一度タップして保存できます。';}catch(err){reportPdfFile=null;el.disabled=false;status.textContent='作成できませんでした: '+err.message;}},30);
+    return 'noRender';
+  },
+  'rep-share'(){
+    if(!reportPdfFile) throw new Error('先にPDFを作成してください');
+    const status=document.getElementById('pdf-status'), data={files:[reportPdfFile],title:'カロリー収支サマリー'};
+    if(navigator.share && (!navigator.canShare || navigator.canShare(data))){
+      const offerDownload=()=>{status.textContent='共有できませんでした。';const button=document.createElement('button');button.className='sm';button.textContent='PDFをダウンロード';button.dataset.act='rep-download';status.appendChild(button);};
+      try{navigator.share(data).catch(err=>{if(err.name!=='AbortError') offerDownload();});}catch(err){offerDownload();}
+    } else actions['rep-download']();
+    return 'noRender';
+  },
+  'rep-download'(){if(!reportPdfFile) throw new Error('先にPDFを作成してください');const url=URL.createObjectURL(reportPdfFile), a=document.createElement('a');a.href=url;a.download=reportPdfFile.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);document.getElementById('pdf-status').textContent='ダウンロードを開始しました。';return 'noRender';},
+  'rep-close'(){ reportPdfFile=null;document.getElementById('report').classList.remove('on'); return 'noRender'; },
   'csv'(el){ const k = el.dataset.id; download(`kcal-${k}-${Calc.today()}.csv`, Csv[k](), 'text/csv'); return 'noRender'; },
   'import-all'(){ document.getElementById('allfile').click(); return 'noRender'; },
   reset(){ if(!confirm('全データを削除します。元に戻せません。よろしいですか？')) return; if(!confirm('本当に削除しますか？（先にバックアップ推奨）')) return; Store.replaceAll(Store.defaults()); ui.mform=newMform(); ui.wform=newWform(); ui.fform=newFform(); toast('削除しました'); },
