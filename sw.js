@@ -1,5 +1,5 @@
-const CACHE = 'kcal-note-v13';
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
+const CACHE = 'kcal-note-v14';
+const ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/mark-rose-180.png', './icons/mark-rose-192.png', './icons/mark-rose-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
