@@ -902,23 +902,36 @@ function anBalance(){
   return `<table><tr><th>期間（${esc(dlabel(ui.date))}まで）</th><th class="n">累積差分</th><th class="n">体脂肪換算</th></tr>${rows}</table>
     ${help('食事を記録した日を合算します。入力途中の日も含まれます。体脂肪換算は7,200kcal≈1kgの目安です。','集計について')}`;
 }
+// Fit a low-degree trend to measured weights without extrapolating beyond recorded dates.
+function weightTrend(raw){
+  const observations=raw.map((v,i)=>v==null?null:{x:(i-14.5)/14.5,y:v}).filter(Boolean);
+  if(observations.length<2) return [];
+  const fit = degree => {
+    const size=degree+1, matrix=Array.from({length:size},(_,r)=>[...Array.from({length:size},(_,c)=>observations.reduce((s,p)=>s+p.x**(r+c),0)),observations.reduce((s,p)=>s+p.y*p.x**r,0)]);
+    for(let c=0;c<size;c++){let pivot=c; for(let r=c+1;r<size;r++) if(Math.abs(matrix[r][c])>Math.abs(matrix[pivot][c])) pivot=r; if(Math.abs(matrix[pivot][c])<1e-10) return null; [matrix[c],matrix[pivot]]=[matrix[pivot],matrix[c]]; const div=matrix[c][c]; for(let k=c;k<=size;k++) matrix[c][k]/=div; for(let r=0;r<size;r++) if(r!==c){const f=matrix[r][c]; for(let k=c;k<=size;k++) matrix[r][k]-=f*matrix[c][k];}}
+    return matrix.map(row=>row[size]);
+  };
+  const start=observations[0].x,end=observations[observations.length-1].x, vals=observations.map(p=>p.y), min=Math.min(...vals),max=Math.max(...vals), margin=Math.max(1,(max-min)*.5);
+  const samples=coeff=>Array.from({length:81},(_,i)=>{const x=start+(end-start)*i/80;return {i:x*14.5+14.5,v:coeff.reduce((s,c,k)=>s+c*x**k,0)};});
+  let coeff=fit(observations.length>=3?2:1)||fit(1), result=coeff?samples(coeff):[];
+  if(result.some(p=>!Number.isFinite(p.v)||p.v<min-margin||p.v>max+margin)){coeff=fit(1);result=coeff?samples(coeff):[];}
+  return result;
+}
 function anWeight(){
   const N = 30, days = []; for (let i=N-1;i>=0;i--) days.push(Calc.addDays(ui.date,-i));
   const W = Store.data.weights, raw = days.map(d=>W[d]??null);
   if (!raw.some(v=>v!=null)) return '<div class="small">この期間の体重記録がありません。「日次記録」で体重を入力してください。</div>';
   const ma = days.map((d,i) => { const v = []; for (let k=Math.max(0,i-6);k<=i;k++) if (raw[k]!=null) v.push(raw[k]); return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null; });
-  const all = [...raw,...ma].filter(v=>v!=null), lo = Math.min(...all)-0.5, hi = Math.max(...all)+0.5;
+  const trend=weightTrend(raw), all = [...raw,...ma,...trend.map(p=>p.v)].filter(v=>v!=null), lo = Math.min(...all)-0.5, hi = Math.max(...all)+0.5;
   const Wd = 340, H = 140, px = i => 8 + i*(Wd-16)/(N-1), py = v => H-16 - (v-lo)/(hi-lo)*(H-32);
-  // Each segment stays between its endpoints; smoothing must not invent peaks or dips.
-  const points = ma.map((v,i)=>v==null?null:{x:px(i),y:py(v)}).filter(Boolean);
-  const line = points.map((p,i)=>{if(!i) return `M ${p.x.toFixed(1)} ${p.y.toFixed(1)}`; const prev=points[i-1], mid=(prev.x+p.x)/2; return `C ${mid.toFixed(1)} ${prev.y.toFixed(1)} ${mid.toFixed(1)} ${p.y.toFixed(1)} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`;}).join(' ');
+  const line = trend.map((p,i)=>`${i?'L':'M'} ${px(p.i).toFixed(1)} ${py(p.v).toFixed(1)}`).join(' ');
   const dots = raw.map((v,i)=>v==null?'':`<circle cx="${px(i).toFixed(1)}" cy="${py(v).toFixed(1)}" r="3" fill="#8e8e93"/>`).join('');
   const last = raw.map((v,i)=>v!=null?i:-1).filter(i=>i>=0).pop(), lastMa = ma[last];
   const prevIdx = ma.map((v,i)=>v!=null&&i<=last-7?i:-1).filter(i=>i>=0).pop(), chg = prevIdx!=null ? lastMa-ma[prevIdx] : null;
   return `<svg viewBox="0 0 ${Wd} ${H}" width="100%" role="img" aria-label="体重推移">
     <text x="4" y="12" font-size="10" fill="#6c6c70">${fmt(hi,1)}kg</text><text x="4" y="${H-4}" font-size="10" fill="#6c6c70">${fmt(lo,1)}kg</text>
     <path d="${line}" fill="none" stroke="var(--pri-bg)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>${dots}</svg>
-    <div class="small">グレーの点=記録した体重、緑の線=7日移動平均（直近30日）</div>
+    <div class="small">点：実測　線：全体の傾向（近似）</div>
     <div class="stats" style="grid-template-columns:repeat(3,1fr)"><div><span>最新（${esc(dshort(days[last]))}）</span><b>${fmt(raw[last],1)}kg</b></div><div><span>7日平均</span><b>${fmt(lastMa,1)}kg</b></div><div><span>平均の7日前比</span><b>${chg==null?'—':(chg>0?'+':chg<0?'−':'±')+fmt(Math.abs(chg),1)+'kg'}</b></div></div>`;
 }
 function anLift(){
