@@ -160,6 +160,9 @@ button{background:var(--tint)}button.pri{background:linear-gradient(135deg,var(-
 @media print{#report{background:#fff;color:#000}#report .report-chart-scroll{overflow:visible}#report .report-chart{max-width:100%}#report .report-original{display:block}#report .report-original>summary{display:none}#report .report-hero{color:#000;background:#fff;border:1px solid #aaa}#report .report-panel,#report .report-hero{box-shadow:none;break-inside:avoid}#report .report-metrics div{border-color:#aaa}#report .report-bar{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 #report .report-date{position:absolute;bottom:0;left:0;width:100%;font-size:.52rem;color:var(--sub);white-space:nowrap}
 @media print{#report .report-chart-scroll{display:none}}
+/* Clear hierarchy and comfortable touch targets for daily use. */
+button.sm{min-height:44px;padding:8px 12px}.daily-summary h2{margin-bottom:10px}.daily-summary .daily-status{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:10px}.daily-summary .daily-status strong{font-size:1.1rem;font-variant-numeric:tabular-nums}.daily-weight-label{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.daily-weight-label small{font-size:.72rem;color:var(--sub)}.meal-actions{position:relative;flex:none}.meal-actions summary{display:grid;place-items:center;min-width:44px;min-height:44px;border-radius:12px;background:var(--surface-soft);color:var(--pri);font-size:1.25rem;cursor:pointer;list-style:none}.meal-actions summary::-webkit-details-marker{display:none}.meal-actions[open] .acts{display:flex;flex-wrap:wrap;justify-content:flex-end;margin-top:6px;max-width:220px}.meal-row{align-items:flex-start;gap:10px}.meal-row>div:first-child{min-width:0;overflow-wrap:anywhere}.daily-add-actions .pri{min-width:130px}.breakdown{margin-top:12px}.breakdown>summary{color:var(--pri);font-size:.85rem;font-weight:600;cursor:pointer;padding:8px 0}.datebar input{min-width:0}.datebar button{min-width:44px;min-height:44px}.food-picker-item[aria-pressed="true"]{border-color:var(--pri-bg);background:var(--tint-strong)}
+.meal-row{display:grid;grid-template-columns:minmax(0,1fr) 44px}.meal-actions[open]{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;gap:8px}.meal-actions[open] .acts{max-width:none;margin:0}.meal-edit-heading:focus{outline:2px solid var(--accent-focus);outline-offset:4px}
 </style>
 </head>
 <body>
@@ -832,7 +835,7 @@ const help = (content, title='詳しく見る') => `<details class="help"><summa
 const ui = {tab:'dash', date:Calc.today(), mview:'food', exq:'', exfilter:'all', exform:null, exImport:null, exmap:null, exmapq:'', dview:'chart', aview:'bal', lift:'', rep:{period:'30', detail:true, body:true}, range:7, calMonth:null, calFor:null, mform:null, wform:null, fform:null, foodPicker:null, foodMaster:{category:null,group:null,query:''}, foodFormOpen:false};
 ui.foodImport = null;
 ui.batch = null;
-const newMform = () => ({meal:'breakfast', foodId:'', mode:'amount', amount:'', manualName:'', manualKcal:'', manualProtein:'', manualFat:'', manualCarbs:'', note:'', editId:null});
+const newMform = () => ({meal:'breakfast', foodId:'', mode:'amount', amount:'', manual:false, manualName:'', manualKcal:'', manualProtein:'', manualFat:'', manualCarbs:'', note:'', editId:null});
 const newWform = () => ({editId:null, title:'', durationMin:'', intensity:'moderate', kcalOverride:'', note:'', exercises:[{name:'',weightKg:'',reps:'',sets:''}], source:'manual', externalId:null, importedAt:null});
 const newFform = () => ({editId:null, category:'supermarket', subcategory:'', name:'', baseAmount:'', unit:'g', kcal:'', protein:'', fat:'', carbs:'', note:'', applyHistory:false, applyFrom:''});
 ui.mform = newMform(); ui.wform = newWform(); ui.fform = newFform();
@@ -865,13 +868,13 @@ function viewDash(){
   }
   const rows = b.status==='insufficient' ? '' : `
     <div class="tiles"><div class="tile"><span>摂取</span><b>${fmt(b.intake)}</b><small>kcal</small></div><div class="tile"><span>推定総消費</span><b>${fmt(b.total)}</b><small>kcal</small></div></div>
-    <h3>消費の内訳</h3>
+    <details class="breakdown"><summary>消費の内訳</summary>
     <table>
       <tr><td>推定基礎代謝 (BMR)</td><td class="n">${fmt(b.bmr)} kcal</td></tr>
       <tr><td>日常活動を含む推定消費<div class="small">BMR × ${b.pal}（筋トレ除く）</div></td><td class="n">${fmt(b.daily)} kcal</td></tr>
       <tr><td>筋トレによる追加消費<div class="small">安静分を除いた正味</div></td><td class="n">+${fmt(b.exercise)} kcal${b.exerciseUncalculated?`<div class="small">未計算 ${b.exerciseUncalculated}件を除く</div>`:''}</td></tr>
       <tr class="sum"><td>1日の推定総消費</td><td class="n">${fmt(b.total)} kcal</td></tr>
-    </table>`;
+    </table></details>`;
   const cinfo = b.status==='insufficient' ? '' : (b.exerciseUncalculated ? `<div class="note">筋トレの未計算 ${b.exerciseUncalculated}件は収支に含まれていません。日次記録で強度を設定してください。</div>` : '') + help(`体重 ${fmt(cond.weightKg,1)}kg・${esc(Calc.ACTIVITY.find(a=>a.id===cond.activityId).label)}・${locked?'この日に保存済みの条件':'現在の設定（記録すると保存）'}。消費カロリーと収支は推定値です。`,'計算条件');
   const p = b.pfc, pfc = p.complete && p.ratio ? `<div class="card"><h2>PFCバランス</h2><div class="big ok">${p.score}<small> / 100</small></div><div class="pfc-tiles"><div class="tile"><span>P</span><b>${fmt(p.protein,1)}g</b><small>${fmt(p.ratio.protein,0)}%</small></div><div class="tile"><span>F</span><b>${fmt(p.fat,1)}g</b><small>${fmt(p.ratio.fat,0)}%</small></div><div class="tile"><span>C</span><b>${fmt(p.carbs,1)}g</b><small>${fmt(p.ratio.carbs,0)}%</small></div></div><div style="display:flex;height:14px;border-radius:8px;overflow:hidden;background:#e5e7eb"><i style="width:${p.ratio.protein}%;background:#34c759"></i><i style="width:${p.ratio.fat}%;background:#f59e0b"></i><i style="width:${p.ratio.carbs}%;background:#3b82f6"></i></div>${help('スコアは栄養素のカロリー比 P 25% / F 25% / C 50% との近さです。','スコアについて')}</div>` : `<div class="card"><h2>PFCバランス</h2><div class="small">${!b.mealCount?'食事記録がありません。':!p.complete?'PFC未入力の食事があります。':'PFCの合計が0のため比率を表示できません。'}</div>${help('すべての食事にP・F・Cを入力すると表示されます。')}</div>`;
   return `${dateBar()}
@@ -983,8 +986,8 @@ function viewDaily(){
   const byMeal = Calc.MEALS.map(m => {
     const items = day.meals.filter(x=>x.meal===m.id), sum = items.reduce((s,x)=>s+x.kcal,0);
     return `<h3>${m.label}　<span class="small">${fmt(sum)} kcal</span> ${items.length?`<button class="sm" data-act="meal-set-save" data-id="${m.id}">セット登録</button>`:''}</h3>` + (items.length ? items.map(x=>`
-      <div class="item"><div>${esc(x.name)}${x.foodId?` <span class="small">${fmt(x.amount,2)}${esc(x.unit)}</span>`:''}<br><span class="small">${fmt(x.kcal)} kcal${x.protein!=null&&x.fat!=null&&x.carbs!=null?` ・ P${fmt(x.protein,1)} F${fmt(x.fat,1)} C${fmt(x.carbs,1)}g`:' ・ PFC未入力'}${x.note?' ・ '+esc(x.note):''}</span></div>
-      <div class="acts">${Store.data.foods.some(f=>f.id===x.foodId)?'':`<button class="sm" data-act="meal-to-master" data-id="${x.id}">マスタ登録</button>`}<button class="sm" data-act="meal-edit" data-id="${x.id}">編集</button><button class="sm danger" data-act="meal-del" data-id="${x.id}">削除</button></div></div>`).join('') : '<div class="small">記録なし</div>');
+      <div class="item meal-row"><div>${esc(x.name)}${x.foodId?` <span class="small">${fmt(x.amount,2)}${esc(x.unit)}</span>`:''}<br><span class="small">${fmt(x.kcal)} kcal${x.protein!=null&&x.fat!=null&&x.carbs!=null?` ・ P${fmt(x.protein,1)} F${fmt(x.fat,1)} C${fmt(x.carbs,1)}g`:' ・ PFC未入力'}${x.note?' ・ '+esc(x.note):''}</span></div>
+      <details class="meal-actions"><summary aria-label="${esc(x.name)}の操作">⋯</summary><div class="acts">${Store.data.foods.some(f=>f.id===x.foodId)?'':`<button class="sm" data-act="meal-to-master" data-id="${x.id}">マスタ登録</button>`}<button class="sm" data-act="meal-edit" data-id="${x.id}">編集</button><button class="sm danger" data-act="meal-del" data-id="${x.id}">削除</button></div></details></div>`).join('') : '<div class="small">記録なし</div>');
   }).join('');
 
   const hevyWorkouts = day.workouts.filter(x=>x.source==='hevy');
@@ -993,26 +996,24 @@ function viewDaily(){
   const legacyList = legacyWorkouts.map(x => workoutItem(x, cond)).join('');
 
   return `${dateBar()}
-  <div class="card"><h2>体重・食事記録の状態</h2>
-    <label>この日の体重 (kg)${w&&w.date!==d?`（未入力のため ${esc(w.date)} の値を使用）`:''}</label>
+  <div class="card daily-summary"><h2>この日の記録</h2>
+    <label class="daily-weight-label" for="wt"><span>体重 (kg)</span>${w&&w.date!==d?`<small>${esc(w.date)} の値を使用中</small>`:''}</label>
     <input type="number" inputmode="decimal" step="0.1" min="20" max="300" id="wt" value="${Store.data.weights[d]??''}" placeholder="${w?fmt(w.kg,1):'例: 体重を入力'}" aria-describedby="weight-status"><div id="weight-status" class="small" role="status"></div>
-    <div class="small">摂取 ${fmt(b.intake)} kcal / ${b.status==='insufficient'?'判定に必要な情報が不足':STATUS[b.status].t}${b.diff!=null?'（差分 '+sgn(b.diff)+'）':''}</div>
+    <div class="daily-status"><span class="small">摂取</span><strong>${fmt(b.intake)} <small>kcal</small></strong></div><div class="small">${b.status==='insufficient'?'判定に必要な情報が不足':STATUS[b.status].t}${b.diff!=null?'（差分 '+sgn(b.diff)+' kcal）':''}</div>
   </div>
 
   <div class="card"><h2>食事</h2>
     ${(Store.data.settings.mealSets||[]).length?`<div class="btns">${Store.data.settings.mealSets.map(s=>`<button class="sm" data-act="meal-set-add" data-id="${esc(s.id)}">＋ ${esc(s.name)}</button><button class="sm" data-act="meal-set-del" data-id="${esc(s.id)}" aria-label="${esc(s.name)}を削除">×</button>`).join('')}</div>`:''}
     ${ui.batch?`<div class="note"><b>まとめて追加</b>${ui.batch.map((x,i)=>{const food=foods.find(f=>f.id===x.foodId);return `<div class="row"><div>${esc(food?food.name:'食品なし')}</div><div><input type="number" inputmode="decimal" min="0.000001" step="any" data-batch-index="${i}" value="${esc(x.amount)}" aria-label="${esc(food?food.name:'食品')}の量"> ${esc(food?food.unit:'')}</div></div>`;}).join('')}<div class="btns"><button class="pri" data-act="batch-add">追加</button><button data-act="batch-cancel">キャンセル</button></div></div>`:''}
-    <h3>${mf.editId?'食事を編集':'食事を追加'}</h3>
-    <label>食事区分</label><select data-f="mform.meal">${Calc.MEALS.map(m=>`<option value="${m.id}" ${mf.meal===m.id?'selected':''}>${m.label}</option>`).join('')}</select>
+    <h3 class="meal-edit-heading" tabindex="-1">${mf.editId?'食事を編集':'食事を追加'}</h3>
+    <label for="meal-kind">食事区分</label><select id="meal-kind" data-f="mform.meal">${Calc.MEALS.map(m=>`<option value="${m.id}" ${mf.meal===m.id?'selected':''}>${m.label}</option>`).join('')}</select>
     <label>食品・メニュー</label><button class="food-picker-open" data-act="food-picker-open" aria-haspopup="dialog"><span><strong>${food?esc(food.name):'マスタから選ぶ'}</strong><small>${food?esc(foodPath(food))+' ・ '+fmt(food.baseAmount,2)+esc(food.unit)+' / '+fmt(food.kcal)+' kcal':'カテゴリ → 店舗 → 食品'}</small></span><span class="arrow" aria-hidden="true">›</span></button>
-    ${food?'<div class="btns"><button class="sm" data-act="food-picker-manual">直接入力に切り替え</button></div>':''}
+    ${!mf.manual?'<div class="btns"><button class="sm" data-act="food-picker-manual">直接入力</button></div>':''}
     ${food ? `
-      <div class="row"><div><label>入力方法</label><select data-f="mform.mode" data-rerender><option value="amount" ${mf.mode==='amount'?'selected':''}>量（${esc(food.unit)}）</option><option value="ratio" ${mf.mode==='ratio'?'selected':''}>倍率（×基準量）</option></select></div>
-      <div><label>${mf.mode==='amount'?'量（'+esc(food.unit)+'）':'倍率（例: 1.5）'}</label><input type="number" inputmode="decimal" step="any" data-f="mform.amount" value="${esc(mf.amount)}" placeholder="${mf.mode==='amount'?fmt(food.baseAmount,2):'1'}"></div></div><div class="btns">${[0.5,1,1.5,2].map(r=>`<button type="button" class="sm" data-act="meal-amount-preset" data-ratio="${r}">${r}倍</button>`).join('')}</div>`
-    : `<div class="row"><div><label>名前</label><input data-f="mform.manualName" value="${esc(mf.manualName)}" maxlength="100"></div><div><label>カロリー (kcal)</label><input type="number" inputmode="decimal" step="any" data-f="mform.manualKcal" value="${esc(mf.manualKcal)}"></div></div><div class="row"><div><label>P (g)</label><input type="number" inputmode="decimal" step="any" data-f="mform.manualProtein" value="${esc(mf.manualProtein)}"></div><div><label>F (g)</label><input type="number" inputmode="decimal" step="any" data-f="mform.manualFat" value="${esc(mf.manualFat)}"></div><div><label>C (g)</label><input type="number" inputmode="decimal" step="any" data-f="mform.manualCarbs" value="${esc(mf.manualCarbs)}"></div></div>`}
-    <label>メモ（任意）</label><input data-f="mform.note" value="${esc(mf.note)}" maxlength="200">
-    <div class="small" id="mpreview" style="margin-top:6px"></div>
-    <div class="btns"><button class="pri" data-act="meal-save">${mf.editId?'更新':'追加'}</button>${mf.editId?'<button data-act="meal-cancel">キャンセル</button>':''}</div>
+      <div class="row"><div><label for="meal-mode">入力方法</label><select id="meal-mode" data-f="mform.mode" data-rerender><option value="amount" ${mf.mode==='amount'?'selected':''}>量（${esc(food.unit)}）</option><option value="ratio" ${mf.mode==='ratio'?'selected':''}>倍率（×基準量）</option></select></div>
+      <div><label for="meal-amount">${mf.mode==='amount'?'量（'+esc(food.unit)+'）':'倍率（例: 1.5）'}</label><input id="meal-amount" type="number" inputmode="decimal" step="any" data-f="mform.amount" value="${esc(mf.amount)}" placeholder="${mf.mode==='amount'?fmt(food.baseAmount,2):'1'}"></div></div><div class="btns">${[0.5,1,1.5,2].map(r=>`<button type="button" class="sm" data-act="meal-amount-preset" data-ratio="${r}">${r}倍</button>`).join('')}</div>`
+    : mf.manual ? `<div class="row"><div><label for="meal-name">名前</label><input id="meal-name" data-f="mform.manualName" value="${esc(mf.manualName)}" maxlength="100"></div><div><label for="meal-kcal">カロリー (kcal)</label><input id="meal-kcal" type="number" inputmode="decimal" step="any" data-f="mform.manualKcal" value="${esc(mf.manualKcal)}"></div></div><div class="row"><div><label for="meal-p">P (g)</label><input id="meal-p" type="number" inputmode="decimal" step="any" data-f="mform.manualProtein" value="${esc(mf.manualProtein)}"></div><div><label for="meal-f">F (g)</label><input id="meal-f" type="number" inputmode="decimal" step="any" data-f="mform.manualFat" value="${esc(mf.manualFat)}"></div><div><label for="meal-c">C (g)</label><input id="meal-c" type="number" inputmode="decimal" step="any" data-f="mform.manualCarbs" value="${esc(mf.manualCarbs)}"></div></div>` : ''}
+    ${food||mf.manual?`<label for="meal-note">メモ（任意）</label><input id="meal-note" data-f="mform.note" value="${esc(mf.note)}" maxlength="200"><div class="small" id="mpreview" style="margin-top:6px"></div><div class="btns daily-add-actions"><button class="pri" data-act="meal-save">${mf.editId?'更新':'追加'}</button>${mf.editId?'<button data-act="meal-cancel">キャンセル</button>':''}</div>`:mf.editId?'<div class="btns"><button data-act="meal-cancel">キャンセル</button></div>':''}
     ${foods.length?'':'<div class="note">マスタが空です。「マスタ」画面で登録すると選ぶだけで記録できます。</div>'}
     <div style="margin-top:10px">${byMeal}</div>
     <table><tr class="sum"><td>1日合計</td><td class="n">${fmt(b.intake)} kcal</td></tr></table>
@@ -1919,12 +1920,12 @@ const actions = {
   'food-picker-select'(el){
     const food=Store.data.foods.find(f=>f.id===el.dataset.id); if (!food) throw new Error('食品が見つかりません');
     if(ui.foodPicker.multi){const ids=ui.foodPicker.selected; ui.foodPicker.selected=ids.includes(food.id)?ids.filter(id=>id!==food.id):[...ids,food.id]; document.querySelectorAll('[data-act="food-picker-select"]').forEach(b=>{const on=ui.foodPicker.selected.includes(b.dataset.id);b.setAttribute('aria-pressed',String(on));b.querySelector('.arrow').textContent=on?'✓':'＋';}); document.querySelector('[data-act="food-picker-review"]').textContent=ui.foodPicker.selected.length+'件の量を確認'; return 'noRender';}
-    if (ui.mform.foodId!==food.id) { ui.mform.foodId=food.id; ui.mform.mode='amount'; ui.mform.amount=String(food.baseAmount); }
+    if (ui.mform.foodId!==food.id) { ui.mform.foodId=food.id; ui.mform.mode='amount'; ui.mform.amount=String(food.baseAmount); } ui.mform.manual=false;
     ui.foodPicker=null;
   },
   'food-picker-multi'(){if(ui.mform.editId) throw new Error('編集中は複数選択できません'); ui.foodPicker.multi=!ui.foodPicker.multi;},
   'food-picker-review'(){if(!ui.foodPicker.selected.length) throw new Error('食品を選んでください'); ui.batch=ui.foodPicker.selected.map(id=>{const f=Store.data.foods.find(x=>x.id===id);return {foodId:id,amount:String(f.baseAmount),unit:f.unit};}); ui.foodPicker=null;},
-  'food-picker-manual'(){ ui.mform.foodId=''; ui.mform.mode='amount'; ui.mform.amount=''; ui.foodPicker=null; },
+  'food-picker-manual'(){ ui.mform.foodId=''; ui.mform.mode='amount'; ui.mform.amount=''; ui.mform.manual=true; ui.foodPicker=null; },
   'meal-amount-preset'(el){ const food=Store.data.foods.find(f=>f.id===ui.mform.foodId); if(!food) return; const ratio=Number(el.dataset.ratio); ui.mform.amount=String(Number((ui.mform.mode==='ratio'?ratio:food.baseAmount*ratio).toPrecision(12))); },
   'batch-cancel'(){ui.batch=null;},
   'batch-add'(){if(!ui.batch || !ui.batch.length) return; const entries=ui.batch.map(x=>{const food=Store.data.foods.find(f=>f.id===x.foodId); if(!food || food.unit!==x.unit) throw new Error('食品が見つからないか単位が変更されています'); const amount=posNum(x.amount,'量',{gt0:true,max:100000}), ratio=amount/food.baseAmount; return {id:Store.uid(),meal:ui.mform.meal,foodId:food.id,name:food.name,unit:food.unit,amount,baseAmount:food.baseAmount,baseKcal:food.kcal,kcal:Calc.scaleKcal(food.kcal,food.baseAmount,amount),protein:food.protein==null?null:food.protein*ratio,fat:food.fat==null?null:food.fat*ratio,carbs:food.carbs==null?null:food.carbs*ratio,note:''};}); Store.lockCond(ui.date); Store.mutDay(ui.date).meals.push(...entries); ui.batch=null; persist(); toast(`${entries.length}件追加しました`);},
@@ -1974,7 +1975,8 @@ const actions = {
   },
   'meal-edit'(el){
     const m = Store.getDay(ui.date).meals.find(x=>x.id===el.dataset.id), food = Store.data.foods.find(f=>f.id===m.foodId);
-    ui.mform = {meal:m.meal, foodId:food?food.id:'', mode:'amount', amount:food?m.amount:'', manualName:m.name, manualKcal:m.kcal, manualProtein:m.protein??'', manualFat:m.fat??'', manualCarbs:m.carbs??'', note:m.note, editId:m.id};
+    ui.mform = {meal:m.meal, foodId:food?food.id:'', mode:'amount', amount:food?m.amount:'', manual:!food, manualName:m.name, manualKcal:m.kcal, manualProtein:m.protein??'', manualFat:m.fat??'', manualCarbs:m.carbs??'', note:m.note, editId:m.id};
+    requestAnimationFrame(()=>document.querySelector('.meal-edit-heading')?.focus());
   },
   'meal-del'(el){ if(!confirm('この食事記録を削除しますか？')) return; const day = Store.mutDay(ui.date); day.meals = day.meals.filter(x=>x.id!==el.dataset.id); if (!day.meals.length) day.mealsComplete=false; persist(); },
   'meal-cancel'(){ ui.mform = newMform(); },
