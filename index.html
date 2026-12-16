@@ -163,6 +163,8 @@ button{background:var(--tint)}button.pri{background:linear-gradient(135deg,var(-
 /* Clear hierarchy and comfortable touch targets for daily use. */
 button.sm{min-height:44px;padding:8px 12px}.daily-summary h2{margin-bottom:10px}.daily-summary .daily-status{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:10px}.daily-summary .daily-status strong{font-size:1.1rem;font-variant-numeric:tabular-nums}.daily-weight-label{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.daily-weight-label small{font-size:.72rem;color:var(--sub)}.meal-actions{position:relative;flex:none}.meal-actions summary{display:grid;place-items:center;min-width:44px;min-height:44px;border-radius:12px;background:var(--surface-soft);color:var(--pri);font-size:1.25rem;cursor:pointer;list-style:none}.meal-actions summary::-webkit-details-marker{display:none}.meal-actions[open] .acts{display:flex;flex-wrap:wrap;justify-content:flex-end;margin-top:6px;max-width:220px}.meal-row{align-items:flex-start;gap:10px}.meal-row>div:first-child{min-width:0;overflow-wrap:anywhere}.daily-add-actions .pri{min-width:130px}.breakdown{margin-top:12px}.breakdown>summary{color:var(--pri);font-size:.85rem;font-weight:600;cursor:pointer;padding:8px 0}.datebar input{min-width:0}.datebar button{min-width:44px;min-height:44px}.food-picker-item[aria-pressed="true"]{border-color:var(--pri-bg);background:var(--tint-strong)}
 .meal-row{display:grid;grid-template-columns:minmax(0,1fr) 44px}.meal-actions[open]{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;gap:8px}.meal-actions[open] .acts{max-width:none;margin:0}.meal-edit-heading:focus{outline:2px solid var(--accent-focus);outline-offset:4px}
+nav button{display:grid;place-items:center;min-height:52px;padding:8px}nav button::before{display:none}nav button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}nav button.on svg{stroke-width:2.3}nav button:focus-visible{outline:2px solid var(--pri-bg);outline-offset:-3px}.weight-trend-label{font-size:.7rem;fill:var(--sub)}
+@media(max-width:360px){.datebar{gap:4px}.datebar button{min-width:44px;padding:8px 5px}.datebar input{font-size:14px;padding:10px 5px}}
 </style>
 </head>
 <body>
@@ -861,8 +863,8 @@ function viewDash(){
   if (b.status==='insufficient') head = `<div class="note err">判定に必要な情報が不足: ${esc(b.missing.join('、'))}。「設定」で入力してください。</div>`;
   else if (b.status==='unrecorded') head = `<span class="badge ${st.c}">${st.t}</span>`;
   else {
-    const label = b.status==='provisional' ? `暫定 ${b.diff>0?'オーバー':'アンダー'}傾向` : st.t;
-    head = `<span class="badge ${b.status==='provisional'?(b.diff>0?'over':'under'):st.c}">${label}</span>
+    const label = b.status==='provisional' ? '暫定' : b.status==='maintain' ? st.t : '';
+    head = `${label?`<span class="badge ${b.status==='provisional'?'prov':st.c}">${label}</span>`:''}
       <div class="big ${b.status==='provisional'?'prov':st.c}">${sgn(b.diff)} kcal</div>
       ${help(`差分 = 摂取 − 推定総消費。±${fmt(cond.tol)}kcal 以内は「ほぼ維持」です。${b.status==='provisional'?'食事記録が未完了のため暫定値です。':''}`,'収支について')}`;
   }
@@ -928,10 +930,10 @@ function anWeight(){
   const dots = raw.map((v,i)=>v==null?'':`<circle cx="${px(i).toFixed(1)}" cy="${py(v).toFixed(1)}" r="3" fill="#8e8e93"/>`).join('');
   const last = raw.map((v,i)=>v!=null?i:-1).filter(i=>i>=0).pop(), lastMa = ma[last];
   const prevIdx = ma.map((v,i)=>v!=null&&i<=last-7?i:-1).filter(i=>i>=0).pop(), chg = prevIdx!=null ? lastMa-ma[prevIdx] : null;
-  return `<svg viewBox="0 0 ${Wd} ${H}" width="100%" role="img" aria-label="体重推移">
+  return `<svg viewBox="0 0 ${Wd} ${H}" width="100%" role="img" aria-label="体重推移。点は実測値、線は近似した全体の傾向">
     <text x="4" y="12" font-size="10" fill="#6c6c70">${fmt(hi,1)}kg</text><text x="4" y="${H-4}" font-size="10" fill="#6c6c70">${fmt(lo,1)}kg</text>
+    ${trend.length?'<text x="336" y="12" text-anchor="end" class="weight-trend-label">近似</text>':''}
     <path d="${line}" fill="none" stroke="var(--pri-bg)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>${dots}</svg>
-    <div class="small">点：実測　線：全体の傾向（近似）</div>
     <div class="stats" style="grid-template-columns:repeat(3,1fr)"><div><span>最新（${esc(dshort(days[last]))}）</span><b>${fmt(raw[last],1)}kg</b></div><div><span>7日平均</span><b>${fmt(lastMa,1)}kg</b></div><div><span>平均の7日前比</span><b>${chg==null?'—':(chg>0?'+':chg<0?'−':'±')+fmt(Math.abs(chg),1)+'kg'}</b></div></div>`;
 }
 function anLift(){
@@ -1014,7 +1016,7 @@ function viewDaily(){
   <div class="card daily-summary"><h2>この日の記録</h2>
     <label class="daily-weight-label" for="wt"><span>体重 (kg)</span>${w&&w.date!==d?`<small>${esc(w.date)} の値を使用中</small>`:''}</label>
     <input type="number" inputmode="decimal" step="0.1" min="20" max="300" id="wt" value="${Store.data.weights[d]??''}" placeholder="${w?fmt(w.kg,1):'例: 体重を入力'}" aria-describedby="weight-status"><div id="weight-status" class="small" role="status"></div>
-    <div class="daily-status"><span class="small">摂取</span><strong>${fmt(b.intake)} <small>kcal</small></strong></div><div class="small">${b.status==='insufficient'?'判定に必要な情報が不足':STATUS[b.status].t}${b.diff!=null?'（差分 '+sgn(b.diff)+' kcal）':''}</div>
+    <div class="daily-status"><span class="small">摂取</span><strong>${fmt(b.intake)} <small>kcal</small></strong></div><div class="small">${b.status==='insufficient'?'判定に必要な情報が不足':b.status==='unrecorded'?'未記録':`${b.status==='maintain'?'ほぼ維持 ・ ':b.status==='provisional'?'暫定 ・ ':''}差分 ${sgn(b.diff)} kcal`}</div>
   </div>
 
   <div class="card"><h2>食事</h2>
@@ -1794,6 +1796,12 @@ function workoutItem(x, cond){
 }
 
 const TABS = [['dash','ダッシュボード'],['daily','日次記録'],['master','マスタ'],['settings','設定']];
+const TAB_ICONS = {
+  dash:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5M9.5 21v-6h5v6"/>',
+  daily:'<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M12 13v5M9.5 15.5h5"/>',
+  master:'<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+  settings:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/>'
+};
 function applyTheme(){
   const theme=THEMES.find(t=>t.id===Store.data.settings.theme)||THEMES[0];
   document.documentElement.dataset.theme=theme.id;
@@ -1801,7 +1809,7 @@ function applyTheme(){
 }
 function render(){
   applyTheme();
-  document.getElementById('nav').innerHTML = TABS.map(([k,l])=>`<button data-act="tab" data-id="${k}" class="${ui.tab===k?'on':''}">${l}</button>`).join('');
+  document.getElementById('nav').innerHTML = TABS.map(([k,l])=>`<button data-act="tab" data-id="${k}" class="${ui.tab===k?'on':''}" aria-label="${l}" ${ui.tab===k?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_ICONS[k]}</svg></button>`).join('');
   const v = {dash:viewDash, daily:viewDaily, master:viewMaster, settings:viewSettings}[ui.tab];
   document.getElementById('app').innerHTML = (Store.memoryOnly?'<div class="note err">この環境では保存できません。バックアップを取ってください。</div>':'') + v();
   updatePreview();
