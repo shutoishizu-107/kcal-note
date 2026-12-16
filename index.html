@@ -955,7 +955,7 @@ function anLift(){
     ${shown.map((r,i)=>{ const p = shown[i+1]; return `<tr><td>${esc(dshort(r.d))}</td><td class="n">${fmt(r.max,1)}kg${arrow(r.max,p&&p.max)}</td><td class="n">${fmt(r.rm,1)}kg${arrow(r.rm,p&&p.rm)}</td><td class="n">${fmt(r.vol)}kg${arrow(r.vol,p&&p.vol)}</td></tr>`; }).join('')}</table>
     ${help('最新12回分。ボリュームは重量×回数×セットの合計、推定1RMはEpley式の目安です。↑↓は前回比。','集計について')}`;
 }
-const LBL = s => (s==='provisional'||s==='insufficient') ? '' : SHORT[s];
+const LBL = s => (s==='over'||s==='under'||s==='provisional'||s==='insufficient') ? '' : SHORT[s];
 const dshort = s => { const d = Calc.parseDate(s); return `${d.getMonth()+1}/${d.getDate()}`; };
 const balanceOf = x => { const {cond}=Store.condFor(x); return Calc.dayBalance(x, Store.getDay(x), cond); };
 function stats(bs){
@@ -975,7 +975,7 @@ function chart(){
       bar = `<div class="bar ${cls}" style="${up?'bottom':'top'}:50%;height:${h}%;${b.status==='provisional'?'color:'+(up?'var(--over)':'var(--under)'):''}"></div>`;
     }
     txt = b.diff==null || b.status==='unrecorded' ? '—' : sgn(b.diff);
-    return `<button class="col ${days[i]===today?'sel':''}" data-act="pick" data-id="${days[i]}"><div class="bars">${bar}</div><b class="${st.c}">${txt}</b><span class="${st.c}">${LBL(b.status)}</span><span class="dt">${dshort(days[i])}</span></button>`;
+    return `<button class="col ${days[i]===today?'sel':''}" data-act="pick" data-id="${days[i]}" aria-label="${esc(dlabel(days[i]))} ${esc(st.t)}${txt==='—'?'':' 差分 '+esc(txt)+' kcal'}"><div class="bars">${bar}</div><b class="${st.c}">${txt}</b><span class="${st.c}">${LBL(b.status)}</span><span class="dt">${dshort(days[i])}</span></button>`;
   }).join('') + '</div>';
 }
 function calendar(){
@@ -986,7 +986,7 @@ function calendar(){
   for (let i=1;i<=last;i++) {
     const d = `${y}-${String(m).padStart(2,'0')}-${String(i).padStart(2,'0')}`, b = balanceOf(d); bs.push(b);
     const st = STATUS[b.status], txt = b.diff==null || b.status==='unrecorded' ? '—' : sgn(b.diff);
-    cells.push(`<button class="cc bg-${st.c} ${d===today?'sel tod':''}" data-act="pick" data-id="${d}"><i>${i}</i><b class="${st.c}">${txt}</b><span class="${st.c}">${LBL(b.status)}</span></button>`);
+    cells.push(`<button class="cc bg-${st.c} ${d===today?'sel tod':''}" data-act="pick" data-id="${d}" aria-label="${esc(dlabel(d))} ${esc(st.t)}${txt==='—'?'':' 差分 '+esc(txt)+' kcal'}"><i>${i}</i><b class="${st.c}">${txt}</b><span class="${st.c}">${LBL(b.status)}</span></button>`);
   }
   return `<div class="calnav"><button data-act="cal-prev" aria-label="前月">◀</button><b>${y}年${m}月</b><button data-act="cal-next" aria-label="翌月">▶</button></div>
     ${stats(bs)}<div class="cal">${WD.map(w=>`<div class="wd">${w}</div>`).join('')}${cells.join('')}</div>
@@ -1002,9 +1002,10 @@ function viewDaily(){
   const mf = ui.mform, foods = Store.data.foods, food = foods.find(f=>f.id===mf.foodId);
   const byMeal = Calc.MEALS.map(m => {
     const items = day.meals.filter(x=>x.meal===m.id), sum = items.reduce((s,x)=>s+x.kcal,0);
-    return `<h3>${m.label}　<span class="small">${fmt(sum)} kcal</span> ${items.length?`<button class="sm" data-act="meal-set-save" data-id="${m.id}">セット登録</button>`:''}</h3>` + (items.length ? items.map(x=>`
+    if (!items.length) return '';
+    return `<h3>${m.label}　<span class="small">${fmt(sum)} kcal</span> <button class="sm" data-act="meal-set-save" data-id="${m.id}">セット登録</button></h3>` + items.map(x=>`
       <div class="item meal-row"><div>${esc(x.name)}${x.foodId?` <span class="small">${fmt(x.amount,2)}${esc(x.unit)}</span>`:''}<br><span class="small">${fmt(x.kcal)} kcal${x.protein!=null&&x.fat!=null&&x.carbs!=null?` ・ P${fmt(x.protein,1)} F${fmt(x.fat,1)} C${fmt(x.carbs,1)}g`:' ・ PFC未入力'}${x.note?' ・ '+esc(x.note):''}</span></div>
-      <details class="meal-actions"><summary aria-label="${esc(x.name)}の操作">⋯</summary><div class="acts">${Store.data.foods.some(f=>f.id===x.foodId)?'':`<button class="sm" data-act="meal-to-master" data-id="${x.id}">マスタ登録</button>`}<button class="sm" data-act="meal-edit" data-id="${x.id}">編集</button><button class="sm danger" data-act="meal-del" data-id="${x.id}">削除</button></div></details></div>`).join('') : '<div class="small">記録なし</div>');
+      <details class="meal-actions"><summary aria-label="${esc(x.name)}の操作">⋯</summary><div class="acts">${Store.data.foods.some(f=>f.id===x.foodId)?'':`<button class="sm" data-act="meal-to-master" data-id="${x.id}">マスタ登録</button>`}<button class="sm" data-act="meal-edit" data-id="${x.id}">編集</button><button class="sm danger" data-act="meal-del" data-id="${x.id}">削除</button></div></details></div>`).join('');
   }).join('');
 
   const hevyWorkouts = day.workouts.filter(x=>x.source==='hevy');
@@ -1016,14 +1017,14 @@ function viewDaily(){
   <div class="card daily-summary"><h2>この日の記録</h2>
     <label class="daily-weight-label" for="wt"><span>体重 (kg)</span>${w&&w.date!==d?`<small>${esc(w.date)} の値を使用中</small>`:''}</label>
     <input type="number" inputmode="decimal" step="0.1" min="20" max="300" id="wt" value="${Store.data.weights[d]??''}" placeholder="${w?fmt(w.kg,1):'例: 体重を入力'}" aria-describedby="weight-status"><div id="weight-status" class="small" role="status"></div>
-    <div class="daily-status"><span class="small">摂取</span><strong>${fmt(b.intake)} <small>kcal</small></strong></div><div class="small">${b.status==='insufficient'?'判定に必要な情報が不足':b.status==='unrecorded'?'未記録':`${b.status==='maintain'?'ほぼ維持 ・ ':b.status==='provisional'?'暫定 ・ ':''}差分 ${sgn(b.diff)} kcal`}</div>
+    <div class="daily-status"><span class="small">摂取</span><strong>${b.mealCount||day.mealsComplete?fmt(b.intake):'—'} <small>kcal</small></strong></div><div class="small">${b.status==='insufficient'?'判定に必要な情報が不足':b.status==='unrecorded'?'未記録':`${b.status==='maintain'?'ほぼ維持 ・ ':b.status==='provisional'?'暫定 ・ ':''}差分 ${sgn(b.diff)} kcal`}</div>
   </div>
 
   <div class="card"><h2>食事</h2>
     ${(Store.data.settings.mealSets||[]).length?`<div class="btns">${Store.data.settings.mealSets.map(s=>`<button class="sm" data-act="meal-set-add" data-id="${esc(s.id)}">＋ ${esc(s.name)}</button><button class="sm" data-act="meal-set-del" data-id="${esc(s.id)}" aria-label="${esc(s.name)}を削除">×</button>`).join('')}</div>`:''}
     ${ui.batch?`<div class="note"><b>まとめて追加</b>${ui.batch.map((x,i)=>{const food=foods.find(f=>f.id===x.foodId);return `<div class="row"><div>${esc(food?food.name:'食品なし')}</div><div><input type="number" inputmode="decimal" min="0.000001" step="any" data-batch-index="${i}" value="${esc(x.amount)}" aria-label="${esc(food?food.name:'食品')}の量"> ${esc(food?food.unit:'')}</div></div>`;}).join('')}<div class="btns"><button class="pri" data-act="batch-add">追加</button><button data-act="batch-cancel">キャンセル</button></div></div>`:''}
-    <h3 class="meal-edit-heading" tabindex="-1">${mf.editId?'食事を編集':'食事を追加'}</h3>
-    <label for="meal-kind">食事区分</label><select id="meal-kind" data-f="mform.meal">${Calc.MEALS.map(m=>`<option value="${m.id}" ${mf.meal===m.id?'selected':''}>${m.label}</option>`).join('')}</select>
+    <h3 class="meal-edit-heading" tabindex="-1">${mf.editId?'編集':'追加'}</h3>
+    <label for="meal-kind">区分</label><select id="meal-kind" data-f="mform.meal">${Calc.MEALS.map(m=>`<option value="${m.id}" ${mf.meal===m.id?'selected':''}>${m.label}</option>`).join('')}</select>
     <label>食品・メニュー</label><button class="food-picker-open" data-act="food-picker-open" aria-haspopup="dialog"><span><strong>${food?esc(food.name):'マスタから選ぶ'}</strong><small>${food?esc(foodPath(food))+' ・ '+fmt(food.baseAmount,2)+esc(food.unit)+' / '+fmt(food.kcal)+' kcal':'カテゴリ → 店舗 → 食品'}</small></span><span class="arrow" aria-hidden="true">›</span></button>
     ${!mf.manual?'<div class="btns"><button class="sm" data-act="food-picker-manual">直接入力</button></div>':''}
     ${food ? `
@@ -1033,7 +1034,6 @@ function viewDaily(){
     ${food||mf.manual?`<label for="meal-note">メモ（任意）</label><input id="meal-note" data-f="mform.note" value="${esc(mf.note)}" maxlength="200"><div class="small" id="mpreview" style="margin-top:6px"></div><div class="btns daily-add-actions"><button class="pri" data-act="meal-save">${mf.editId?'更新':'追加'}</button>${mf.editId?'<button data-act="meal-cancel">キャンセル</button>':''}</div>`:mf.editId?'<div class="btns"><button data-act="meal-cancel">キャンセル</button></div>':''}
     ${foods.length?'':'<div class="note">マスタが空です。「マスタ」画面で登録すると選ぶだけで記録できます。</div>'}
     <div style="margin-top:10px">${byMeal}</div>
-    <table><tr class="sum"><td>1日合計</td><td class="n">${fmt(b.intake)} kcal</td></tr></table>
   </div>
 
   <div class="card"><h2>筋トレ（Hevy）</h2>
@@ -1161,18 +1161,18 @@ function foodPickerContent(){
       const order = id => { const i=FOOD_CATEGORIES.findIndex(x=>x[0]===id); return i<0 ? FOOD_CATEGORIES.length : i; };
       return order(a)-order(b) || foodCategoryLabel(a).localeCompare(foodCategoryLabel(b),'ja');
     });
-    path = 'カテゴリを選択';
+    path = 'カテゴリ';
     const used = new Map(); Object.keys(Store.data.days).sort().reverse().forEach(date=>Store.data.days[date].meals.slice().reverse().forEach(m=>{if(m.foodId&&foods.some(f=>f.id===m.foodId)){const v=used.get(m.foodId)||{count:0,order:used.size};v.count++;used.set(m.foodId,v);}}));
     const recent=[...used].sort((a,b)=>a[1].order-b[1].order).slice(0,5).map(([id])=>foods.find(f=>f.id===id));
     const frequent=[...used].sort((a,b)=>b[1].count-a[1].count||a[1].order-b[1].order).filter(([id])=>!recent.some(f=>f.id===id)).slice(0,5).map(([id])=>foods.find(f=>f.id===id));
     rows = (recent.length?'<div class="small">最近食べた食品</div>'+recent.map(item).join(''):'')+(frequent.length?'<div class="small">よく食べる食品</div>'+frequent.map(item).join(''):'')+categories.map(id=>`<button class="food-picker-item" data-act="food-picker-category" data-id="${esc(id)}"><span>${esc(foodCategoryLabel(id))}<small>${foods.filter(f=>(f.category||'')===id).length}件</small></span><span class="arrow" aria-hidden="true">›</span></button>`).join('');
   } else if (state.group===null) {
     const groups = [...new Set(inCategory.map(f=>f.subcategory||''))].sort((a,b)=>a.localeCompare(b,'ja'));
-    path = `${esc(foodCategoryLabel(state.category))} / 店舗・グループを選択`;
+    path = `${esc(foodCategoryLabel(state.category))}`;
     rows = groups.map(group=>`<button class="food-picker-item" data-act="food-picker-group" data-id="${esc(group)}"><span>${esc(group||'グループなし')}<small>${inCategory.filter(f=>(f.subcategory||'')===group).length}件</small></span><span class="arrow" aria-hidden="true">›</span></button>`).join('');
   } else {
     const items = inCategory.filter(f=>(f.subcategory||'')===state.group).sort((a,b)=>a.name.localeCompare(b.name,'ja'));
-    path = `${esc(foodCategoryLabel(state.category))}${state.group?' / '+esc(state.group):''} / 食品を選択`;
+    path = `${esc(foodCategoryLabel(state.category))}${state.group?' / '+esc(state.group):''}`;
     rows = items.map(item).join('');
   }
   return `<div class="food-picker-path" aria-live="polite">${path}</div><div class="food-picker-list">${rows||'<div class="food-picker-empty">該当する食品がありません</div>'}</div>`;
@@ -1211,7 +1211,7 @@ function foodMasterContent(){
 }
 function viewFoods(){
   const f = ui.fform, foods = Store.data.foods, linked = f.editId ? [...Object.values(Store.data.days).flatMap(d=>d.meals)].filter(m=>m.foodId===f.editId).length : 0;
-  return `${foodImportPreview()}<div class="card"><h2>${f.editId?'マスタを編集':'マスタを追加'}</h2>
+  return `${foodImportPreview()}<div class="card">${ui.foodFormOpen?`<h2>${f.editId?'マスタを編集':'マスタを追加'}</h2>`:''}
     ${!ui.foodFormOpen?'<button class="master-form-toggle" data-act="food-form-open"><span>食品・メニューを追加</span><span aria-hidden="true">＋</span></button>':`
     <div class="row"><div><label>分類</label><select data-f="fform.category" data-rerender><option value="">未分類</option>${FOOD_CATEGORIES.map(([id,label])=>`<option value="${id}" ${f.category===id?'selected':''}>${label}</option>`).join('')}</select></div><div><label>${f.category==='restaurant'?'店舗名':f.category==='supermarket'?'スーパー名':'グループ（任意）'}</label><input data-f="fform.subcategory" value="${esc(f.subcategory)}" maxlength="80" placeholder="${f.category==='restaurant'?'例: やよい軒':f.category==='supermarket'?'例: セブン-イレブン':'例: 朝食'}"></div></div>
     <label>食品・メニュー名</label><input data-f="fform.name" value="${esc(f.name)}" maxlength="100" placeholder="例: サラダチキン / ねぎとろ丼">
