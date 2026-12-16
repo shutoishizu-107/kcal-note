@@ -165,6 +165,10 @@ button.sm{min-height:44px;padding:8px 12px}.daily-summary h2{margin-bottom:10px}
 .meal-row{display:grid;grid-template-columns:minmax(0,1fr) 44px}.meal-actions[open]{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;gap:8px}.meal-actions[open] .acts{max-width:none;margin:0}.meal-edit-heading:focus{outline:2px solid var(--accent-focus);outline-offset:4px}
 nav button{display:grid;place-items:center;min-height:52px;padding:8px}nav button::before{display:none}nav button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}nav button.on svg{stroke-width:2.3}nav button:focus-visible{outline:2px solid var(--pri-bg);outline-offset:-3px}.weight-trend-label{font-size:.7rem;fill:var(--sub)}
 @media(max-width:360px){.datebar{gap:4px}.datebar button{min-width:44px;padding:8px 5px}.datebar input{font-size:14px;padding:10px 5px}}
+/* Atlas-inspired summary: large intake figure, trend and compact insight cards. */
+#report .report-hero{position:relative;overflow:hidden;background:#0b4036}#report .report-hero>*:not(.atlas-art){position:relative;z-index:1}#report .atlas-art{position:absolute;right:0;bottom:0;width:72%;height:100%;opacity:.65;pointer-events:none}#report .atlas-kicker{font-size:.65rem;letter-spacing:.15em;font-weight:700;color:var(--pri)}#report .report-hero .atlas-kicker{color:#c7f38b}#report .atlas-chart{display:flex;position:relative;min-width:100%;width:max-content;height:180px;border-bottom:1px solid var(--line)}#report .atlas-day{position:relative;display:block;flex:0 0 26px;width:26px;height:180px;padding:0;background:transparent;border-radius:4px}#report .atlas-day[aria-pressed="true"]{background:var(--tint-strong)}#report .atlas-bar{position:absolute;bottom:23px;left:7px;width:12px;border-radius:4px 4px 0 0;background:#65b69b}#report .atlas-bar.training{background:#17614f}#report .atlas-missing{position:absolute;bottom:24px;left:11px;width:4px;height:4px;border-radius:50%;background:#aebbb3}#report .atlas-line{position:absolute;top:0;left:0;pointer-events:none}#report .atlas-grid{display:grid;grid-template-columns:1fr;gap:12px}#report .atlas-grid .report-panel{margin:0}#report .atlas-ring-row{display:flex;align-items:center;gap:22px;margin-top:16px}#report .atlas-ring{width:120px;height:120px;flex:none;border-radius:50%;display:grid;place-items:center}#report .atlas-ring div{width:82px;height:82px;border-radius:50%;display:grid;place-items:center;background:#fff;font-weight:700}#report .atlas-macros{flex:1;min-width:0}#report .atlas-macros div,#report .atlas-meal-row{display:flex;justify-content:space-between;gap:6px;font-size:.8rem;margin:6px 0}#report .atlas-progress{height:7px;border-radius:6px;background:var(--surface-soft);overflow:hidden}#report .atlas-progress i{display:block;height:100%;border-radius:6px}#report .atlas-compare{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}#report .atlas-compare strong{display:block;font-size:1.15rem}#report .atlas-compare small{color:var(--sub)}@media(min-width:600px){#report .atlas-grid{grid-template-columns:1fr 1fr}}@media(max-width:360px){#report .atlas-ring-row{gap:12px}#report .atlas-ring{width:96px;height:96px}#report .atlas-ring div{width:66px;height:66px}}
+#report .atlas-ranges{display:flex;gap:6px;overflow-x:auto;margin:10px 0}#report .atlas-ranges button{white-space:nowrap;min-height:40px;padding:6px 12px;font-size:.78rem}#report .atlas-ranges button[aria-pressed="true"]{background:var(--pri-bg);color:#fff}
+#report .report-panel h2::before{display:none}
 </style>
 </head>
 <body>
@@ -1417,6 +1421,16 @@ function repRange(){
   if (p==='all') return [Csv.dates()[0]||t, t];
   return [Calc.addDays(t, -(+p-1)), t];
 }
+function reportInsights(rows){
+  const meals=rows.filter(r=>r.day.meals.length||r.day.mealsComplete);
+  const sum=meals.reduce((s,r)=>s+r.b.intake,0), mean=meals.length?sum/meals.length:null;
+  const foodPfc=rows.filter(r=>r.day.meals.length&&r.b.pfc.complete&&r.b.pfc.ratio);
+  const totals=foodPfc.reduce((a,r)=>({p:a.p+r.b.pfc.protein,f:a.f+r.b.pfc.fat,c:a.c+r.b.pfc.carbs}),{p:0,f:0,c:0});
+  const energy=totals.p*4+totals.f*9+totals.c*4;
+  const mealGroups=Calc.MEALS.map(m=>({id:m.id,label:m.label,kcal:meals.reduce((s,r)=>s+r.day.meals.filter(x=>x.meal===m.id).reduce((a,x)=>a+x.kcal,0),0)}));
+  const compare=fn=>[false,true].map(flag=>{const list=meals.filter(r=>!!fn(r)===flag);return {count:list.length,mean:list.length?list.reduce((s,r)=>s+r.b.intake,0)/list.length:null};});
+  return {meals,sum,mean,foodPfc,totals,energy,mealGroups,weekday:compare(r=>[0,6].includes(Calc.parseDate(r.d).getDay())),training:compare(r=>r.day.workouts.length>0)};
+}
 function buildReport(){
   const rep = ui.rep, [from, to] = repRange(); let dates = [];
   for (let d=from; d<=to; d=Calc.addDays(d,1)) dates.push(d);
@@ -1440,16 +1454,21 @@ function buildReport(){
   const ws = Object.keys(Store.data.weights).filter(d=>d>=from&&d<=to).sort();
   const last = Store.condFor(to).cond, act = Calc.ACTIVITY.find(a=>a.id===last.activityId);
   const STX = {over:'オーバー',under:'アンダー',maintain:'ほぼ維持',provisional:'暫定',unrecorded:'未記録',insufficient:'情報不足'};
-  const byDate = new Map(rows.map(r=>[r.d,r])), maxDiff = Math.max(100,...j.map(r=>Math.abs(r.b.diff)));
-  const dayText = d => { const r=byDate.get(d); if(!r) return `${dlabel(d)}｜記録なし`; const b=r.b; return `${dlabel(d)}｜${STX[b.status]||'未記録'}${b.diff!=null && ['over','under','maintain'].includes(b.status) ? `　差分 ${sgn(b.diff)} kcal（摂取 ${fmt(b.intake)} / 推定消費 ${fmt(b.total)}）` : ''}`; };
-  const selected = j.length ? j[j.length-1].d : (dates[dates.length-1]||to);
-  const chart = dates.map(d=>{const r=byDate.get(d), b=r&&r.b, valid=b&&['over','under','maintain'].includes(b.status), height=valid?Math.max(3,Math.round(Math.abs(b.diff)/maxDiff*65)):0;
-    return `<button class="report-day" data-act="rep-day" data-date="${esc(d)}" data-description="${esc(dayText(d))}" aria-label="${esc(dayText(d))}" aria-pressed="${d===selected}">${valid?`<span class="report-bar ${b.status}" style="${b.diff>=0?'bottom':'top'}:50%;height:${height}px"></span>`:'<span class="report-missing"></span>'}<span class="report-date" aria-hidden="true">${Number(d.slice(5,7))}/${Number(d.slice(8,10))}</span></button>`; }).join('');
-  const visualPfc = pfcRatio ? `<div class="report-pfc-bar" aria-hidden="true"><span style="width:${pfcRatio.protein}%;background:#34c759"></span><span style="width:${pfcRatio.fat}%;background:#f59e0b"></span><span style="width:${pfcRatio.carbs}%;background:#3b82f6"></span></div><div class="report-pfc-labels"><span>P ${fmt(pfcRatio.protein)}%</span><span>F ${fmt(pfcRatio.fat)}%</span><span>C ${fmt(pfcRatio.carbs)}%</span></div><div class="report-caption">PFCが揃った ${pfcRows.length} / ${pfcMealDays} 食事記録日で集計</div>` : '<div class="report-caption">PFCが揃った食事記録日がありません。</div>';
+  const insights=reportInsights(rows), byDate=new Map(rows.map(r=>[r.d,r])), graphDates=[];
+  for(let d=from;d<=to;d=Calc.addDays(d,1)) graphDates.push(d);
+  const maxIntake=Math.max(100,...insights.meals.map(r=>r.b.intake)), selected=insights.meals.length?insights.meals[insights.meals.length-1].d:(graphDates[graphDates.length-1]||to);
+  const dayText=d=>{const r=byDate.get(d);if(!r||(!r.day.meals.length&&!r.day.mealsComplete))return `${dlabel(d)}｜食事未記録`;return `${dlabel(d)}｜${fmt(r.b.intake)} kcal${rep.detail&&r.day.meals.length?'｜'+r.day.meals.map(m=>m.name+' '+fmt(m.kcal)+' kcal').join('、'):''}`;};
+  const bars=graphDates.map(d=>{const r=byDate.get(d),valid=r&&(r.day.meals.length||r.day.mealsComplete),height=valid?Math.max(2,Math.round(r.b.intake/maxIntake*140)):0;return `<button class="atlas-day" data-act="rep-day" data-date="${esc(d)}" data-description="${esc(dayText(d))}" aria-label="${esc(dayText(d))}" aria-pressed="${d===selected}">${valid?`<span class="atlas-bar ${r.day.workouts.length?'training':''}" style="height:${height}px"></span>`:'<span class="atlas-missing"></span>'}<span class="report-date" aria-hidden="true">${Number(d.slice(5,7))}/${Number(d.slice(8,10))}</span></button>`;}).join('');
+  let prev=false;const trendPath=graphDates.map((d,i)=>{const group=graphDates.slice(Math.max(0,i-6),i+1).map(x=>byDate.get(x));if(group.length!==7||group.some(r=>!r||(!r.day.meals.length&&!r.day.mealsComplete))){prev=false;return '';}const value=group.reduce((s,r)=>s+r.b.intake,0)/7, cmd=prev?'L':'M';prev=true;return `${cmd}${i*26+13} ${(157-value/maxIntake*140).toFixed(1)}`;}).join(' ');
+  const pfc=insights.energy?(()=>{const ps=[insights.totals.p*4,insights.totals.f*9,insights.totals.c*4].map(x=>x/insights.energy*100), colors=['#16856b','#efa353','#7189c7'], values=[insights.totals.p,insights.totals.f,insights.totals.c];return `<div class="atlas-ring-row"><div class="atlas-ring" style="background:conic-gradient(${colors[0]} 0 ${ps[0]}%,${colors[1]} ${ps[0]}% ${ps[0]+ps[1]}%,${colors[2]} ${ps[0]+ps[1]}% 100%)"><div>PFC</div></div><div class="atlas-macros">${['P','F','C'].map((label,i)=>`<div><span style="color:${colors[i]}">● ${label}</span><span>${fmt(ps[i],1)}%</span></div><b>${fmt(values[i]/insights.foodPfc.length,1)} g</b>`).join('')}</div></div><div class="report-caption">PFCが揃った ${insights.foodPfc.length} / ${pfcMealDays} 食事記録日の平均</div>`;})():'<div class="report-caption">PFCが揃った食事記録日がありません。</div>';
+  const mealCards=insights.mealGroups.filter(x=>x.kcal||x.id!=='snack').map((x,i)=>{const colors=['#16856b','#efa353','#7189c7','#bb7890'], fraction=insights.sum?x.kcal/insights.sum*100:0;return `<div class="atlas-meal-row"><span>${esc(x.label)} <small>${fmt(fraction,1)}%</small></span><b>${insights.meals.length?fmt(x.kcal/insights.meals.length):'—'} kcal</b></div><div class="atlas-progress"><i style="width:${fraction}%;background:${colors[i]}"></i></div>`;}).join('');
+  const compare=(title,groups,names)=>`<div class="report-panel"><h2>${title}</h2><div class="atlas-compare">${groups.map((g,i)=>`<div><small>${names[i]} ・ ${g.count}日</small><strong>${g.mean==null?'—':fmt(g.mean)} <small>kcal</small></strong></div>`).join('')}</div></div>`;
+  const weightChart=()=>{const values=ws.map(d=>Store.data.weights[d]),low=Math.min(...values),high=Math.max(...values),start=Calc.parseDate(ws[0]).getTime(),span=Math.max(1,Calc.parseDate(ws[ws.length-1]).getTime()-start),points=ws.map((d,i)=>({x:8+284*(Calc.parseDate(d).getTime()-start)/span,y:56-48*(values[i]-low)/(high-low||1)}));return `<svg viewBox="0 0 300 64" width="100%" role="img" aria-label="期間内の体重実測 ${ws.length}回"><polyline points="${points.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ')}" fill="none" stroke="#409476" stroke-width="2"/>${points.map(p=>`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3" fill="#115a49"/>`).join('')}</svg>`;};
   let h = `<div class="rbar"><button class="pri" data-act="rep-create">PDFを作成</button><button data-act="rep-close">閉じる</button></div><div class="small" id="pdf-status" role="status"></div>
-    <div class="report-wrap"><div class="report-hero"><div class="report-kicker">CALORIE BALANCE</div><h1>収支の、流れを見る。</h1><div class="report-sub">${from} — ${to}</div><div style="margin-top:20px" class="report-sub">1日あたりの平均差分</div><div class="report-big">${n?sgn(avg(r=>r.b.diff)):'—'} <small>kcal / 日</small></div><div class="report-metrics"><div>摂取平均<strong>${n?fmt(avg(r=>r.b.intake)):'—'}</strong>kcal</div><div>推定消費平均<strong>${n?fmt(avg(r=>r.b.total)):'—'}</strong>kcal</div><div>集計対象<strong>${n}日</strong>/ ${dates.length}日</div></div></div>
-    <div class="report-panel"><h2>日々の収支</h2><div class="report-caption">中央が ±0 kcal。左右にスクロール、タップで詳細。</div><div class="report-chart-scroll"><div class="report-chart">${chart}</div></div><div class="report-legend"><span><i style="background:var(--over)"></i>オーバー</span><span><i style="background:var(--ok)"></i>ほぼ維持</span><span><i style="background:var(--under)"></i>アンダー</span><span><i style="background:var(--line)"></i>未記録・情報不足</span></div><div class="report-day-detail" id="report-day-detail" aria-live="polite">${esc(dayText(selected))}</div></div>
-    <div class="report-panel"><h2>栄養のバランス</h2>${visualPfc}</div><div class="report-caption">消費・収支は推定値。入力途中の日も集計に含みます。未記録や情報不足は0として扱いません。</div><details class="report-original"><summary>集計・日別データの詳細</summary>
+    <div class="report-wrap"><div class="atlas-ranges" role="group" aria-label="集計期間">${[['7','7日'],['14','14日'],['30','30日'],['month','今月'],['prev','先月'],['all','全期間']].map(([id,label])=>`<button data-act="rep-period" data-id="${id}" aria-pressed="${rep.period===id}">${label}</button>`).join('')}</div><div class="report-hero"><svg class="atlas-art" viewBox="0 0 400 220" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><circle cx="290" cy="70" r="45" fill="#b7dba1" opacity=".7"/><circle cx="290" cy="70" r="67" fill="none" stroke="#b7dba1" opacity=".2"/><circle cx="290" cy="70" r="90" fill="none" stroke="#b7dba1" opacity=".15"/><path fill="#317c65" d="M0 210 95 145 145 168 230 112 290 150 400 82V220H0Z"/><path fill="#17604d" d="M0 220 125 180 220 205 305 162 400 135V220Z"/></svg><div class="atlas-kicker">ENERGY / DAILY AVERAGE</div><h1>1日平均の摂取カロリー</h1><div class="report-big">${insights.mean==null?'—':fmt(insights.mean)} <small>kcal</small></div><div class="report-sub">合計 ${fmt(insights.sum)} kcal ・ 食事記録 ${insights.meals.length}日</div><div class="report-sub" style="margin-top:18px">${from} — ${to}</div></div>
+    <div class="report-panel"><div class="atlas-kicker">01 / TREND</div><h2>日別の摂取カロリー</h2><div class="report-caption">摂取量 ・ 7日移動平均（連続7日分）</div><div class="report-chart-scroll"><div class="atlas-chart">${bars}<svg class="atlas-line" width="${Math.max(graphDates.length*26,1)}" height="180" aria-hidden="true"><path d="${trendPath}" fill="none" stroke="#d77c31" stroke-width="2.5"/></svg></div></div><div class="report-day-detail" id="report-day-detail" aria-live="polite">${esc(dayText(selected))}</div></div>
+    <div class="atlas-grid"><div class="report-panel"><div class="atlas-kicker">02 / MACROS</div><h2>三大栄養素の1日平均</h2>${pfc}</div><div class="report-panel"><div class="atlas-kicker">03 / MEALS</div><h2>食事別の1日平均</h2>${insights.meals.length?mealCards:'<div class="report-caption">食事記録がありません。</div>'}</div>${compare('平日と週末',insights.weekday,['平日','土日'])}${compare('運動記録の有無',insights.training,['記録なし','記録あり'])}</div>
+    ${rep.body&&ws.length?`<div class="report-panel"><div class="atlas-kicker">04 / WEIGHT</div><h2>体重の推移</h2><div class="report-caption">実測 ${ws.length}回</div><b>${esc(dshort(ws[0]))} ${fmt(Store.data.weights[ws[0]],1)} kg${ws.length>1?` → ${esc(dshort(ws[ws.length-1]))} ${fmt(Store.data.weights[ws[ws.length-1]],1)} kg`:''}</b>${weightChart()}</div>`:''}<div class="report-caption">食事を記録した日で集計。入力途中の日も含みます。比較は因果関係を示すものではありません。</div><details class="report-original"><summary>集計・日別データの詳細</summary>
     <h1>カロリー収支サマリー</h1><div class="small">期間: ${from} ～ ${to}（${dates.length}日）・作成日: ${Calc.today()}</div>
     <div class="note">消費カロリーと収支は推定値です。差分＝摂取−推定総消費。平均・累積には食事を記録した日を含み、入力途中の日も含まれます。</div>
     <h2>総括</h2><div class="kv">${kv('判定済み日数', n+'日')}${kv('オーバー / 維持 / アンダー', `${cnt('over')} / ${cnt('maintain')} / ${cnt('under')}日`)}
@@ -1482,6 +1501,7 @@ function createReportPdf(){
   const rows=dates.map(d=>({d,day:Store.getDay(d),b:balanceOf(d),cond:Store.condFor(d).cond})).filter(r=>r.day.meals.length||r.day.workouts.length||r.day.mealsComplete||Store.data.weights[r.d]!=null);
   const judged=rows.filter(r=>['over','under','maintain'].includes(r.b.status));
   const avg=fn=>judged.length?judged.reduce((s,r)=>s+fn(r),0)/judged.length:null;
+  const insight=reportInsights(rows);
   const labels={over:'オーバー',under:'アンダー',maintain:'ほぼ維持',unrecorded:'未記録',insufficient:'情報不足',provisional:'暫定'};
   const pages=[], width=900,height=1273, left=62, right=width-62, bottom=height-70;
   let canvas,ctx,y;
@@ -1500,24 +1520,34 @@ function createReportPdf(){
     for(const part of lines){if(y+size*1.65>bottom){newPage();ctx.font=`${bold?'700':'400'} ${size}px -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif`;} ctx.fillStyle=color;ctx.fillText(part,left+indent,y);y+=size*1.55;}
   }
   function section(title){y+=10;if(y+55>bottom)newPage();textLine(title,{size:29,bold:true,color:'#12684f'});}
-  newPage();textLine('カロリー収支サマリー',{size:38,bold:true});textLine(`${from} ～ ${to}`,{size:23,color:'#566b60'});
-  section('全体');
-  textLine(`平均差分 ${judged.length?sgn(avg(r=>r.b.diff))+' kcal / 日':'—'}   集計 ${judged.length}日 / ${dates.length}日`,{size:25,bold:true});
-  textLine(`摂取平均 ${judged.length?fmt(avg(r=>r.b.intake))+' kcal':'—'}　推定消費平均 ${judged.length?fmt(avg(r=>r.b.total))+' kcal':'—'}`);
+  newPage();ctx.fillStyle='#0b4036';ctx.fillRect(30,25,width-60,225);y=68;
+  textLine('1日平均の摂取カロリー',{size:27,bold:true,color:'#d3e9dc'});
+  textLine(`${insight.mean==null?'—':fmt(insight.mean)} kcal`,{size:48,bold:true,color:'#ffffff'});
+  textLine(`合計 ${fmt(insight.sum)} kcal　食事記録 ${insight.meals.length}日`,{size:20,color:'#d3e9dc'});
+  textLine(`${from} ～ ${to}`,{size:20,color:'#d3e9dc'});y=280;
+  section('収支');
+  textLine(`平均収支 ${judged.length?sgn(avg(r=>r.b.diff))+' kcal / 日':'—'}　推定消費平均 ${judged.length?fmt(avg(r=>r.b.total))+' kcal':'—'}`);
   textLine('消費と収支は推定値。入力途中の日も含みます。',{size:19,color:'#566b60'});
   if(dates.length){
-    section(rep.period==='all'?'収支推移（末尾30記録日）':'収支推移（末尾30日）');
+    section(rep.period==='all'?'摂取推移（末尾30記録日）':'摂取推移（末尾30日）');
     if(y+145>bottom) newPage();
-    const chartDates=dates.slice(-30), lookup=new Map(rows.map(r=>[r.d,r])), bs=chartDates.map(d=>lookup.get(d)), max=Math.max(100,...bs.map(r=>r&&['over','under','maintain'].includes(r.b.status)?Math.abs(r.b.diff):0));
-    const top=y+8, mid=top+55, step=(right-left)/Math.max(chartDates.length,1);ctx.strokeStyle='#d5ddd8';ctx.beginPath();ctx.moveTo(left,mid);ctx.lineTo(right,mid);ctx.stroke();
-    bs.forEach((r,i)=>{const x=left+i*step+step*.25;if(!r||!['over','under','maintain'].includes(r.b.status)){ctx.fillStyle='#cbd3cf';ctx.fillRect(x,mid-2,Math.max(2,step*.35),4);return;}const h=Math.max(2,Math.abs(r.b.diff)/max*48);ctx.fillStyle=r.b.status==='over'?'#bc4d25':r.b.status==='under'?'#1671a9':'#16845b';ctx.fillRect(x,r.b.diff>=0?mid-h:mid,Math.max(2,step*.5),h);});
-    y=top+120;textLine(`${chartDates[0]} ～ ${chartDates[chartDates.length-1]}　中央は ±0 kcal`,{size:18,color:'#566b60'});
+    const chartDates=dates.slice(-30), lookup=new Map(rows.map(r=>[r.d,r])), bs=chartDates.map(d=>lookup.get(d)), max=Math.max(100,...bs.map(r=>r&&(r.day.meals.length||r.day.mealsComplete)?r.b.intake:0));
+    const top=y+8, base=top+105, step=(right-left)/Math.max(chartDates.length,1);ctx.strokeStyle='#d5ddd8';ctx.beginPath();ctx.moveTo(left,base);ctx.lineTo(right,base);ctx.stroke();
+    bs.forEach((r,i)=>{const x=left+i*step+step*.25;if(!r||(!r.day.meals.length&&!r.day.mealsComplete)){ctx.fillStyle='#cbd3cf';ctx.fillRect(x,base-3,Math.max(2,step*.35),3);return;}const h=Math.max(2,r.b.intake/max*100);ctx.fillStyle=r.day.workouts.length?'#17614f':'#65b69b';ctx.fillRect(x,base-h,Math.max(2,step*.5),h);});
+    ctx.strokeStyle='#d77c31';ctx.lineWidth=3;ctx.beginPath();let drawing=false;bs.forEach((r,i)=>{const group=bs.slice(Math.max(0,i-6),i+1), consecutive=group.length===7&&group.every((x,k)=>x&&(x.day.meals.length||x.day.mealsComplete)&&(!k||Calc.addDays(group[k-1].d,1)===x.d));if(!consecutive){drawing=false;return;}const value=group.reduce((s,x)=>s+x.b.intake,0)/7,x=left+i*step+step*.5,py=base-value/max*100;if(drawing)ctx.lineTo(x,py);else ctx.moveTo(x,py);drawing=true;});ctx.stroke();
+    y=top+125;textLine(`${chartDates[0]} ～ ${chartDates[chartDates.length-1]}　濃色は運動記録あり・線は7日平均`,{size:18,color:'#566b60'});
   }
   const pfc=rows.filter(r=>r.b.pfc.complete&&r.b.pfc.ratio), mealDays=rows.filter(r=>r.day.meals.length).length;
   section('PFC');
   if(!pfc.length) textLine('PFCが揃った食事記録日がありません。');
-  else {const totals=pfc.reduce((a,r)=>({p:a.p+r.b.pfc.protein,f:a.f+r.b.pfc.fat,c:a.c+r.b.pfc.carbs}),{p:0,f:0,c:0});textLine(`P ${fmt(totals.p,1)}g　F ${fmt(totals.f,1)}g　C ${fmt(totals.c,1)}g`);textLine(`PFCが揃った ${pfc.length} / ${mealDays} 食事記録日で集計`,{size:19,color:'#566b60'});}
-  if(rep.body){const ws=Object.keys(Store.data.weights).filter(d=>d>=from&&d<=to).sort(); if(ws.length){section('体重');textLine(`${ws[0]}  ${fmt(Store.data.weights[ws[0]],1)} kg → ${ws[ws.length-1]}  ${fmt(Store.data.weights[ws[ws.length-1]],1)} kg`);}}
+  else {const totals=pfc.reduce((a,r)=>({p:a.p+r.b.pfc.protein,f:a.f+r.b.pfc.fat,c:a.c+r.b.pfc.carbs}),{p:0,f:0,c:0}), values=[totals.p*4,totals.f*9,totals.c*4],total=values.reduce((a,b)=>a+b,0), colors=['#16856b','#efa353','#7189c7'];if(y+160>bottom)newPage();let angle=-Math.PI/2;values.forEach((v,i)=>{const next=angle+v/total*Math.PI*2;ctx.beginPath();ctx.arc(left+65,y+48,48,angle,next);ctx.strokeStyle=colors[i];ctx.lineWidth=15;ctx.stroke();angle=next;});ctx.fillStyle='#143c34';ctx.font='700 20px sans-serif';ctx.fillText('PFC',left+43,y+55);y+=12;textLine(`1日平均　P ${fmt(totals.p/pfc.length,1)}g　F ${fmt(totals.f/pfc.length,1)}g　C ${fmt(totals.c/pfc.length,1)}g`,{size:20,indent:135});textLine(`PFCが揃った ${pfc.length} / ${mealDays} 食事記録日で集計`,{size:19,color:'#566b60',indent:135});y+=45;}
+  section('食事別の1日平均');
+  insight.mealGroups.forEach(m=>{if(insight.meals.length) textLine(`${m.label}　${fmt(m.kcal/insight.meals.length)} kcal`,{size:20});});
+  section('食事記録日の比較');
+  const pair=(name,groups,names)=>textLine(`${name}　${names.map((n,i)=>`${n} ${groups[i].count}日: ${groups[i].mean==null?'—':fmt(groups[i].mean)+' kcal'}`).join(' / ')}`,{size:20});
+  pair('平日と週末',insight.weekday,['平日','土日']);pair('運動記録',insight.training,['なし','あり']);
+  textLine('比較は因果関係を示すものではありません。',{size:18,color:'#566b60'});
+  if(rep.body){const ws=Object.keys(Store.data.weights).filter(d=>d>=from&&d<=to).sort(); if(ws.length){section('体重の推移');textLine(`${ws[0]}  ${fmt(Store.data.weights[ws[0]],1)} kg → ${ws[ws.length-1]}  ${fmt(Store.data.weights[ws[ws.length-1]],1)} kg`);if(y+105>bottom)newPage();const vals=ws.map(d=>Store.data.weights[d]),lo=Math.min(...vals),hi=Math.max(...vals),start=Calc.parseDate(ws[0]).getTime(),span=Math.max(1,Calc.parseDate(ws[ws.length-1]).getTime()-start),points=ws.map((d,i)=>({x:left+8+(right-left-16)*(Calc.parseDate(d).getTime()-start)/span,y:y+75-65*(vals[i]-lo)/(hi-lo||1)}));ctx.strokeStyle='#409476';ctx.lineWidth=2;ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();ctx.fillStyle='#115a49';points.forEach(p=>{ctx.beginPath();ctx.arc(p.x,p.y,4,0,Math.PI*2);ctx.fill();});y+=110;}}
   section('日別データ');
   if(!rows.length) textLine('記録がありません。');
   rows.forEach(r=>{
@@ -2289,7 +2319,8 @@ const actions = {
   },
   'export-all'(){ download('kcal-backup-'+Calc.today()+'.json', Store.exportAll()); },
   'rep-open'(){ reportPdfFile=null; const r = document.getElementById('report'); r.innerHTML = buildReport(); r.classList.add('on'); r.scrollTop = 0; const scroller=r.querySelector('.report-chart-scroll'); scroller.scrollLeft=scroller.scrollWidth; return 'noRender'; },
-  'rep-day'(el){ document.querySelectorAll('#report .report-day').forEach(b=>b.setAttribute('aria-pressed',String(b===el))); document.getElementById('report-day-detail').textContent=el.dataset.description; return 'noRender'; },
+  'rep-period'(el){ui.rep.period=el.dataset.id;return actions['rep-open']();},
+  'rep-day'(el){ document.querySelectorAll('#report .atlas-day').forEach(b=>b.setAttribute('aria-pressed',String(b===el))); document.getElementById('report-day-detail').textContent=el.dataset.description; return 'noRender'; },
   'rep-create'(el){
     el.disabled=true;const status=document.getElementById('pdf-status');status.textContent='PDFを作成中…';
     setTimeout(()=>{const report=document.getElementById('report');if(!report.classList.contains('on')||!report.contains(el)) return;try{const blob=createReportPdf();reportPdfFile=new File([blob],`kcal-summary-${Calc.today()}.pdf`,{type:'application/pdf'});el.disabled=false;el.dataset.act='rep-share';el.textContent='PDFを共有・保存';status.textContent='作成しました。もう一度タップして保存できます。';}catch(err){reportPdfFile=null;el.disabled=false;status.textContent='作成できませんでした: '+err.message;}},30);
