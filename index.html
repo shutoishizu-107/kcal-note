@@ -321,6 +321,7 @@ const Store = (() => {
     if (s.activityId && !Calc.ACTIVITY.some(a=>a.id===s.activityId)) bad('活動レベルが不正です');
     if (s.tolerance!=null && !isNum(s.tolerance,0,2000)) bad('許容幅が不正です');
     d.settings = {heightCm:s.heightCm??null, sex:s.sex||'', birthDate:s.birthDate||'', activityId:s.activityId||'', tolerance:s.tolerance??100, timezone:s.timezone||'Asia/Tokyo', hevyDefaultIntensity:s.hevyDefaultIntensity||null, basicFoodsSeeded:s.basicFoodsSeeded===true, basicFoodsV2Seeded:s.basicFoodsV2Seeded===true, theme:THEMES.some(t=>t.id===s.theme)?s.theme:'forest'};
+    d.settings.mealSets = Array.isArray(s.mealSets) ? s.mealSets.filter(x=>x && typeof x.name==='string' && Array.isArray(x.items)).slice(0,50).map(x=>({id:str(x.id,40)||uid(),name:str(x.name,60),items:x.items.filter(i=>i && typeof i.foodId==='string' && isNum(i.amount,0.000001,100000) && typeof i.unit==='string').slice(0,50).map(i=>({foodId:str(i.foodId,40),amount:i.amount,unit:str(i.unit,20)}))})).filter(x=>x.name && x.items.length) : [];
     if (!validTz(d.settings.timezone)) bad('タイムゾーンが不正です');
     if (d.settings.hevyDefaultIntensity && !Calc.INTENSITY.some(i=>i.id===d.settings.hevyDefaultIntensity)) bad('Hevy既定強度が不正です');
     const hv = o.hevy||{};
@@ -829,6 +830,8 @@ const dlabel = s => { const d = Calc.parseDate(s); return `${d.getMonth()+1}/${d
 const help = (content, title='詳しく見る') => `<details class="help"><summary>${title}</summary><div class="small">${content}</div></details>`;
 
 const ui = {tab:'dash', date:Calc.today(), mview:'food', exq:'', exfilter:'all', exform:null, exImport:null, exmap:null, exmapq:'', dview:'chart', aview:'bal', lift:'', rep:{period:'30', detail:true, body:true}, range:7, calMonth:null, calFor:null, mform:null, wform:null, fform:null, foodPicker:null, foodMaster:{category:null,group:null,query:''}, foodFormOpen:false};
+ui.foodImport = null;
+ui.batch = null;
 const newMform = () => ({meal:'breakfast', foodId:'', mode:'amount', amount:'', manualName:'', manualKcal:'', manualProtein:'', manualFat:'', manualCarbs:'', note:'', editId:null});
 const newWform = () => ({editId:null, title:'', durationMin:'', intensity:'moderate', kcalOverride:'', note:'', exercises:[{name:'',weightKg:'',reps:'',sets:''}], source:'manual', externalId:null, importedAt:null});
 const newFform = () => ({editId:null, category:'supermarket', subcategory:'', name:'', baseAmount:'', unit:'g', kcal:'', protein:'', fat:'', carbs:'', note:'', applyHistory:false, applyFrom:''});
@@ -836,6 +839,11 @@ ui.mform = newMform(); ui.wform = newWform(); ui.fform = newFform();
 
 let toastT;
 function toast(m, err){ const t = document.getElementById('toast'); t.textContent = m; t.style.background = err?'#b91c1c':'#1d2733'; t.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>t.style.display='none', 3200); }
+function undoToast(before,after){
+  const t=document.getElementById('toast'); t.textContent='保存しました '; const button=document.createElement('button'); button.textContent='元に戻す'; button.className='sm';
+  button.onclick=()=>{if(Store.exportAll()!==after){toast('その後の変更があるため戻せません',true);return;} Store.replaceAll(JSON.parse(before)); render(); toast(Store.memoryOnly?'元に戻しましたが保存できません':'元に戻しました',Store.memoryOnly);};
+  t.appendChild(button); t.style.background='#1d2733'; t.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>t.style.display='none',8000);
+}
 function persist(){ if(!Store.save()) toast('保存できません（プライベートブラウズ等）。バックアップを取ってください', true); }
 
 const STATUS = {
@@ -974,7 +982,7 @@ function viewDaily(){
   const mf = ui.mform, foods = Store.data.foods, food = foods.find(f=>f.id===mf.foodId);
   const byMeal = Calc.MEALS.map(m => {
     const items = day.meals.filter(x=>x.meal===m.id), sum = items.reduce((s,x)=>s+x.kcal,0);
-    return `<h3>${m.label}　<span class="small">${fmt(sum)} kcal</span></h3>` + (items.length ? items.map(x=>`
+    return `<h3>${m.label}　<span class="small">${fmt(sum)} kcal</span> ${items.length?`<button class="sm" data-act="meal-set-save" data-id="${m.id}">セット登録</button>`:''}</h3>` + (items.length ? items.map(x=>`
       <div class="item"><div>${esc(x.name)}${x.foodId?` <span class="small">${fmt(x.amount,2)}${esc(x.unit)}</span>`:''}<br><span class="small">${fmt(x.kcal)} kcal${x.protein!=null&&x.fat!=null&&x.carbs!=null?` ・ P${fmt(x.protein,1)} F${fmt(x.fat,1)} C${fmt(x.carbs,1)}g`:' ・ PFC未入力'}${x.note?' ・ '+esc(x.note):''}</span></div>
       <div class="acts">${Store.data.foods.some(f=>f.id===x.foodId)?'':`<button class="sm" data-act="meal-to-master" data-id="${x.id}">マスタ登録</button>`}<button class="sm" data-act="meal-edit" data-id="${x.id}">編集</button><button class="sm danger" data-act="meal-del" data-id="${x.id}">削除</button></div></div>`).join('') : '<div class="small">記録なし</div>');
   }).join('');
@@ -992,13 +1000,15 @@ function viewDaily(){
   </div>
 
   <div class="card"><h2>食事</h2>
+    ${(Store.data.settings.mealSets||[]).length?`<div class="btns">${Store.data.settings.mealSets.map(s=>`<button class="sm" data-act="meal-set-add" data-id="${esc(s.id)}">＋ ${esc(s.name)}</button><button class="sm" data-act="meal-set-del" data-id="${esc(s.id)}" aria-label="${esc(s.name)}を削除">×</button>`).join('')}</div>`:''}
+    ${ui.batch?`<div class="note"><b>まとめて追加</b>${ui.batch.map((x,i)=>{const food=foods.find(f=>f.id===x.foodId);return `<div class="row"><div>${esc(food?food.name:'食品なし')}</div><div><input type="number" inputmode="decimal" min="0.000001" step="any" data-batch-index="${i}" value="${esc(x.amount)}" aria-label="${esc(food?food.name:'食品')}の量"> ${esc(food?food.unit:'')}</div></div>`;}).join('')}<div class="btns"><button class="pri" data-act="batch-add">追加</button><button data-act="batch-cancel">キャンセル</button></div></div>`:''}
     <h3>${mf.editId?'食事を編集':'食事を追加'}</h3>
     <label>食事区分</label><select data-f="mform.meal">${Calc.MEALS.map(m=>`<option value="${m.id}" ${mf.meal===m.id?'selected':''}>${m.label}</option>`).join('')}</select>
     <label>食品・メニュー</label><button class="food-picker-open" data-act="food-picker-open" aria-haspopup="dialog"><span><strong>${food?esc(food.name):'マスタから選ぶ'}</strong><small>${food?esc(foodPath(food))+' ・ '+fmt(food.baseAmount,2)+esc(food.unit)+' / '+fmt(food.kcal)+' kcal':'カテゴリ → 店舗 → 食品'}</small></span><span class="arrow" aria-hidden="true">›</span></button>
     ${food?'<div class="btns"><button class="sm" data-act="food-picker-manual">直接入力に切り替え</button></div>':''}
     ${food ? `
       <div class="row"><div><label>入力方法</label><select data-f="mform.mode" data-rerender><option value="amount" ${mf.mode==='amount'?'selected':''}>量（${esc(food.unit)}）</option><option value="ratio" ${mf.mode==='ratio'?'selected':''}>倍率（×基準量）</option></select></div>
-      <div><label>${mf.mode==='amount'?'量（'+esc(food.unit)+'）':'倍率（例: 1.5）'}</label><input type="number" inputmode="decimal" step="any" data-f="mform.amount" value="${esc(mf.amount)}" placeholder="${mf.mode==='amount'?fmt(food.baseAmount,2):'1'}"></div></div>`
+      <div><label>${mf.mode==='amount'?'量（'+esc(food.unit)+'）':'倍率（例: 1.5）'}</label><input type="number" inputmode="decimal" step="any" data-f="mform.amount" value="${esc(mf.amount)}" placeholder="${mf.mode==='amount'?fmt(food.baseAmount,2):'1'}"></div></div><div class="btns">${[0.5,1,1.5,2].map(r=>`<button type="button" class="sm" data-act="meal-amount-preset" data-ratio="${r}">${r}倍</button>`).join('')}</div>`
     : `<div class="row"><div><label>名前</label><input data-f="mform.manualName" value="${esc(mf.manualName)}" maxlength="100"></div><div><label>カロリー (kcal)</label><input type="number" inputmode="decimal" step="any" data-f="mform.manualKcal" value="${esc(mf.manualKcal)}"></div></div><div class="row"><div><label>P (g)</label><input type="number" inputmode="decimal" step="any" data-f="mform.manualProtein" value="${esc(mf.manualProtein)}"></div><div><label>F (g)</label><input type="number" inputmode="decimal" step="any" data-f="mform.manualFat" value="${esc(mf.manualFat)}"></div><div><label>C (g)</label><input type="number" inputmode="decimal" step="any" data-f="mform.manualCarbs" value="${esc(mf.manualCarbs)}"></div></div>`}
     <label>メモ（任意）</label><input data-f="mform.note" value="${esc(mf.note)}" maxlength="200">
     <div class="small" id="mpreview" style="margin-top:6px"></div>
@@ -1121,7 +1131,7 @@ const foodCategoryLabel = id => (FOOD_CATEGORIES.find(x=>x[0]===id)||['','未分
 function foodPath(f){ return [foodCategoryLabel(f.category), f.subcategory].filter(Boolean).join(' / '); }
 function foodPickerContent(){
   const state = ui.foodPicker, foods = Store.data.foods, query = norm0(state.query), inCategory = foods.filter(f=>(f.category||'')===state.category);
-  const item = f => `<button class="food-picker-item" data-act="food-picker-select" data-id="${esc(f.id)}"><span>${esc(f.name)}<small>${query?esc(foodPath(f))+' ・ ':''}${fmt(f.baseAmount,2)}${esc(f.unit)} / ${fmt(f.kcal)} kcal</small></span><span class="arrow" aria-hidden="true">›</span></button>`;
+  const item = f => `<button class="food-picker-item" data-act="food-picker-select" data-id="${esc(f.id)}" ${state.multi?`aria-pressed="${state.selected.includes(f.id)}"`:''}><span>${esc(f.name)}<small>${query?esc(foodPath(f))+' ・ ':''}${fmt(f.baseAmount,2)}${esc(f.unit)} / ${fmt(f.kcal)} kcal</small></span><span class="arrow" aria-hidden="true">${state.multi?(state.selected.includes(f.id)?'✓':'＋'):'›'}</span></button>`;
   let path, rows;
   if (query) {
     const words = query.split(/\s+/).filter(Boolean);
@@ -1134,7 +1144,10 @@ function foodPickerContent(){
       return order(a)-order(b) || foodCategoryLabel(a).localeCompare(foodCategoryLabel(b),'ja');
     });
     path = 'カテゴリを選択';
-    rows = categories.map(id=>`<button class="food-picker-item" data-act="food-picker-category" data-id="${esc(id)}"><span>${esc(foodCategoryLabel(id))}<small>${foods.filter(f=>(f.category||'')===id).length}件</small></span><span class="arrow" aria-hidden="true">›</span></button>`).join('');
+    const used = new Map(); Object.keys(Store.data.days).sort().reverse().forEach(date=>Store.data.days[date].meals.slice().reverse().forEach(m=>{if(m.foodId&&foods.some(f=>f.id===m.foodId)){const v=used.get(m.foodId)||{count:0,order:used.size};v.count++;used.set(m.foodId,v);}}));
+    const recent=[...used].sort((a,b)=>a[1].order-b[1].order).slice(0,5).map(([id])=>foods.find(f=>f.id===id));
+    const frequent=[...used].sort((a,b)=>b[1].count-a[1].count||a[1].order-b[1].order).filter(([id])=>!recent.some(f=>f.id===id)).slice(0,5).map(([id])=>foods.find(f=>f.id===id));
+    rows = (recent.length?'<div class="small">最近食べた食品</div>'+recent.map(item).join(''):'')+(frequent.length?'<div class="small">よく食べる食品</div>'+frequent.map(item).join(''):'')+categories.map(id=>`<button class="food-picker-item" data-act="food-picker-category" data-id="${esc(id)}"><span>${esc(foodCategoryLabel(id))}<small>${foods.filter(f=>(f.category||'')===id).length}件</small></span><span class="arrow" aria-hidden="true">›</span></button>`).join('');
   } else if (state.group===null) {
     const groups = [...new Set(inCategory.map(f=>f.subcategory||''))].sort((a,b)=>a.localeCompare(b,'ja'));
     path = `${esc(foodCategoryLabel(state.category))} / 店舗・グループを選択`;
@@ -1148,7 +1161,7 @@ function foodPickerContent(){
 }
 function foodPicker(){
   const state = ui.foodPicker;
-  return `<section class="food-picker" role="dialog" aria-modal="true" aria-labelledby="food-picker-title"><header><div class="food-picker-top"><button data-act="food-picker-back" aria-label="前へ戻る">‹ 戻る</button><h2 id="food-picker-title">食品を選ぶ</h2><button data-act="food-picker-close">閉じる</button></div><input type="search" id="food-picker-search" value="${esc(state.query)}" placeholder="食品名・店舗名で検索" aria-label="食品名・店舗名で検索" autocomplete="off"></header><div class="food-picker-body"><div id="food-picker-content">${foodPickerContent()}</div><button class="food-picker-direct" data-act="food-picker-manual">マスタを使わず直接入力</button></div></section>`;
+  return `<section class="food-picker" role="dialog" aria-modal="true" aria-labelledby="food-picker-title"><header><div class="food-picker-top"><button data-act="food-picker-back" aria-label="前へ戻る">‹ 戻る</button><h2 id="food-picker-title">食品を選ぶ</h2><button data-act="food-picker-close">閉じる</button></div><input type="search" id="food-picker-search" value="${esc(state.query)}" placeholder="食品名・店舗名で検索" aria-label="食品名・店舗名で検索" autocomplete="off"><div class="btns"><button class="sm" data-act="food-picker-multi">${state.multi?'1件ずつ選択':'複数選択'}</button>${state.multi?`<button class="pri sm" data-act="food-picker-review">${state.selected.length}件の量を確認</button>`:''}</div></header><div class="food-picker-body"><div id="food-picker-content">${foodPickerContent()}</div><button class="food-picker-direct" data-act="food-picker-manual">マスタを使わず直接入力</button></div></section>`;
 }
 function foodMasterContent(){
   const state=ui.foodMaster, foods=Store.data.foods, query=norm0(state.query);
@@ -1180,7 +1193,7 @@ function foodMasterContent(){
 }
 function viewFoods(){
   const f = ui.fform, foods = Store.data.foods, linked = f.editId ? [...Object.values(Store.data.days).flatMap(d=>d.meals)].filter(m=>m.foodId===f.editId).length : 0;
-  return `<div class="card"><h2>${f.editId?'マスタを編集':'マスタを追加'}</h2>
+  return `${foodImportPreview()}<div class="card"><h2>${f.editId?'マスタを編集':'マスタを追加'}</h2>
     ${!ui.foodFormOpen?'<button class="master-form-toggle" data-act="food-form-open"><span>食品・メニューを追加</span><span aria-hidden="true">＋</span></button>':`
     <div class="row"><div><label>分類</label><select data-f="fform.category" data-rerender><option value="">未分類</option>${FOOD_CATEGORIES.map(([id,label])=>`<option value="${id}" ${f.category===id?'selected':''}>${label}</option>`).join('')}</select></div><div><label>${f.category==='restaurant'?'店舗名':f.category==='supermarket'?'スーパー名':'グループ（任意）'}</label><input data-f="fform.subcategory" value="${esc(f.subcategory)}" maxlength="80" placeholder="${f.category==='restaurant'?'例: やよい軒':f.category==='supermarket'?'例: セブン-イレブン':'例: 朝食'}"></div></div>
     <label>食品・メニュー名</label><input data-f="fform.name" value="${esc(f.name)}" maxlength="100" placeholder="例: サラダチキン / ねぎとろ丼">
@@ -1807,6 +1820,13 @@ function planFoodImport(rawItems, existing){
   });
   return {plan, updated:plan.filter(x=>x.target).length, added:plan.filter(x=>!x.target).length};
 }
+function foodImportPreview(){
+  if (!ui.foodImport) return '';
+  const {plan,updated,added}=planFoodImport(ui.foodImport,Store.data.foods);
+  const fields=[['name','名前'],['category','分類'],['subcategory','店舗'],['baseAmount','基準量'],['unit','単位'],['kcal','kcal'],['protein','P'],['fat','F'],['carbs','C'],['note','メモ']];
+  const changed=plan.filter(x=>x.target).map(({item,target})=>({item,target,diff:fields.filter(([k])=>(item[k]??'')!==(target[k]??''))})).filter(x=>x.diff.length);
+  return `<div class="card"><h2>マスタの取り込み</h2><div class="small">一致 ${updated}件（変更 ${changed.length}件）・新規 ${added}件</div><label for="food-import-mode">更新方法</label><select id="food-import-mode"><option value="classification">分類・店舗だけ更新＋新規追加</option><option value="all">すべて更新＋新規追加</option><option value="new">新規だけ追加</option></select><div class="small">分類のみの更新では、名前・栄養値は変えません。過去の食事記録は変更されません。</div><details><summary>変更候補を見る（${changed.length}件）</summary>${changed.map(({item,target,diff})=>`<div class="item"><div><b>${esc(target.name)}</b>${diff.map(([k,label])=>`<div class="small">${esc(label)}: ${esc(target[k]??'未入力')} → ${esc(item[k]??'未入力')}</div>`).join('')}</div></div>`).join('')||'<div class="small">変更なし</div>'}</details><div class="btns"><button class="pri" data-act="food-import-apply">取り込む</button><button data-act="food-import-cancel">キャンセル</button></div></div>`;
+}
 /* CSV: 1行目はヘッダー、数値は素の数値、テキストは引用符でエスケープ */
 const Csv = {
   cell(v, text){
@@ -1883,7 +1903,7 @@ const actions = {
   'cal-prev'(){ const [y,m]=ui.calMonth.split('-').map(Number); const d=new Date(y,m-2,1); ui.calMonth=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); },
   'cal-next'(){ const [y,m]=ui.calMonth.split('-').map(Number); const d=new Date(y,m,1); ui.calMonth=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); },
   'date-prev'(){ ui.date = Calc.addDays(ui.date,-1); }, 'date-next'(){ ui.date = Calc.addDays(ui.date,1); }, today(){ ui.date = Calc.today(); },
-  'food-picker-open'(){ ui.foodPicker={category:null, group:null, query:''}; },
+  'food-picker-open'(){ ui.foodPicker={category:null, group:null, query:'',multi:false,selected:[]}; },
   'food-picker-close'(){ ui.foodPicker=null; },
   'food-picker-back'(){
     const p=ui.foodPicker; if (p.query) p.query='';
@@ -1898,10 +1918,19 @@ const actions = {
   'food-picker-group'(el){ ui.foodPicker.group=el.dataset.id; ui.foodPicker.query=''; },
   'food-picker-select'(el){
     const food=Store.data.foods.find(f=>f.id===el.dataset.id); if (!food) throw new Error('食品が見つかりません');
+    if(ui.foodPicker.multi){const ids=ui.foodPicker.selected; ui.foodPicker.selected=ids.includes(food.id)?ids.filter(id=>id!==food.id):[...ids,food.id]; document.querySelectorAll('[data-act="food-picker-select"]').forEach(b=>{const on=ui.foodPicker.selected.includes(b.dataset.id);b.setAttribute('aria-pressed',String(on));b.querySelector('.arrow').textContent=on?'✓':'＋';}); document.querySelector('[data-act="food-picker-review"]').textContent=ui.foodPicker.selected.length+'件の量を確認'; return 'noRender';}
     if (ui.mform.foodId!==food.id) { ui.mform.foodId=food.id; ui.mform.mode='amount'; ui.mform.amount=String(food.baseAmount); }
     ui.foodPicker=null;
   },
+  'food-picker-multi'(){if(ui.mform.editId) throw new Error('編集中は複数選択できません'); ui.foodPicker.multi=!ui.foodPicker.multi;},
+  'food-picker-review'(){if(!ui.foodPicker.selected.length) throw new Error('食品を選んでください'); ui.batch=ui.foodPicker.selected.map(id=>{const f=Store.data.foods.find(x=>x.id===id);return {foodId:id,amount:String(f.baseAmount),unit:f.unit};}); ui.foodPicker=null;},
   'food-picker-manual'(){ ui.mform.foodId=''; ui.mform.mode='amount'; ui.mform.amount=''; ui.foodPicker=null; },
+  'meal-amount-preset'(el){ const food=Store.data.foods.find(f=>f.id===ui.mform.foodId); if(!food) return; const ratio=Number(el.dataset.ratio); ui.mform.amount=String(Number((ui.mform.mode==='ratio'?ratio:food.baseAmount*ratio).toPrecision(12))); },
+  'batch-cancel'(){ui.batch=null;},
+  'batch-add'(){if(!ui.batch || !ui.batch.length) return; const entries=ui.batch.map(x=>{const food=Store.data.foods.find(f=>f.id===x.foodId); if(!food || food.unit!==x.unit) throw new Error('食品が見つからないか単位が変更されています'); const amount=posNum(x.amount,'量',{gt0:true,max:100000}), ratio=amount/food.baseAmount; return {id:Store.uid(),meal:ui.mform.meal,foodId:food.id,name:food.name,unit:food.unit,amount,baseAmount:food.baseAmount,baseKcal:food.kcal,kcal:Calc.scaleKcal(food.kcal,food.baseAmount,amount),protein:food.protein==null?null:food.protein*ratio,fat:food.fat==null?null:food.fat*ratio,carbs:food.carbs==null?null:food.carbs*ratio,note:''};}); Store.lockCond(ui.date); Store.mutDay(ui.date).meals.push(...entries); ui.batch=null; persist(); toast(`${entries.length}件追加しました`);},
+  'meal-set-save'(el){const meals=Store.getDay(ui.date).meals.filter(m=>m.meal===el.dataset.id); if(!meals.length || meals.some(m=>!m.foodId || !Store.data.foods.some(f=>f.id===m.foodId && f.unit===m.unit))) throw new Error('セット登録にはマスタに紐づく食品が必要です'); const name=prompt('セット名を入力してください'); if(name===null) return 'noRender'; if(!name.trim()) throw new Error('セット名を入力してください'); const sets=Store.data.settings.mealSets||(Store.data.settings.mealSets=[]); if(sets.length>=50 || meals.length>50) throw new Error('セットは50件までです'); sets.push({id:Store.uid(),name:name.trim().slice(0,60),items:meals.map(m=>({foodId:m.foodId,amount:m.amount,unit:m.unit}))}); persist(); toast('セットを登録しました');},
+  'meal-set-add'(el){const set=(Store.data.settings.mealSets||[]).find(s=>s.id===el.dataset.id); if(!set) return; if(set.items.some(x=>!Store.data.foods.some(f=>f.id===x.foodId && f.unit===x.unit))) throw new Error('食品が削除されたか単位が変更されています'); ui.batch=set.items.map(x=>({...x,amount:String(x.amount)}));},
+  'meal-set-del'(el){const sets=Store.data.settings.mealSets||[], set=sets.find(s=>s.id===el.dataset.id); if(!set || !confirm(`「${set.name}」を削除しますか？`)) return 'noRender'; Store.data.settings.mealSets=sets.filter(s=>s.id!==set.id); persist(); toast('セットを削除しました');},
   'food-form-open'(){
     ui.fform=newFform();
     if (ui.foodMaster.category!==null) { ui.fform.category=ui.foodMaster.category; ui.fform.subcategory=ui.foodMaster.group||''; }
@@ -2133,6 +2162,14 @@ const actions = {
   'food-sample'(){ SAMPLE_FOODS.forEach(s => Store.data.foods.push({...s, id:Store.uid()})); persist(); toast('参考サンプルを追加しました。値を編集してください'); },
   'food-export'(){ download('foods-'+Calc.today()+'.json', JSON.stringify({type:'kcal-foods', schemaVersion:1, foods:Store.data.foods}, null, 2)); },
   'food-import'(){ document.getElementById('foodfile').click(); return 'noRender'; },
+  'food-import-cancel'(){ ui.foodImport=null; },
+  'food-import-apply'(){
+    if (!ui.foodImport) return;
+    const mode=document.getElementById('food-import-mode').value, {plan,updated,added}=planFoodImport(ui.foodImport,Store.data.foods);
+    if (!confirm(`マスタを取り込みます。一致 ${updated}件・新規 ${added}件。過去の食事記録は変更しません。よろしいですか？`)) return 'noRender';
+    plan.forEach(({item,target})=>{if(!target) Store.data.foods.push(item); else if(mode!=='new'){const i=Store.data.foods.findIndex(f=>f.id===target.id); Store.data.foods[i]=mode==='classification'?{...target,category:item.category,subcategory:item.subcategory}:{...item,id:target.id};}});
+    ui.foodImport=null; persist(); toast('取り込みました');
+  },
   'settings-save'(){
     const g = id => document.getElementById(id).value, act = document.querySelector('input[name=act]:checked');
     Store.data.settings = {
@@ -2165,8 +2202,10 @@ document.addEventListener('click', e => {
 });
 function run(el){
   try {
+    const undoable=['meal-save','meal-del','batch-add','food-save','food-import-apply'].includes(el.dataset.act), before=undoable?Store.exportAll():null;
     const r = actions[el.dataset.act](el);
     if (r && typeof r.then==='function') { r.then(()=>render()).catch(err=>{ toast(err.message, true); render(); }); return; }
+    if (before && !Store.memoryOnly) {const after=Store.exportAll(); if(before!==after) undoToast(before,after);}
     if (r !== 'noRender') render();
   } catch(err){ toast(err.message, true); render(); }
 }
@@ -2189,10 +2228,7 @@ document.addEventListener('change', e => {
   if (t.dataset.act==='hv-autosync') { run(t); return; }
   if (t.id==='foodfile') readFile(t, o => {
     if (!o || !Array.isArray(o.foods)) throw new Error('マスタJSONの形式が不正です');
-    const {plan,updated,added}=planFoodImport(o.foods,Store.data.foods);
-    if (!confirm(`マスタを読み込みます（更新 ${updated}件・追加 ${added}件）。食品ID、次に名前で照合します。更新対象の内容はファイルの値で上書きされます。よろしいですか？`)) return;
-    plan.forEach(({item,target}) => { const i = target ? Store.data.foods.findIndex(f=>f.id===target.id) : -1; if (i>=0) Store.data.foods[i] = {...item, id:target.id}; else Store.data.foods.push(item); });
-    persist(); render(); toast('インポートしました');
+    planFoodImport(o.foods,Store.data.foods); ui.foodImport=o.foods; render();
   });
   if (t.id==='allfile') readFile(t, o => {
     Store.validate(o);
@@ -2214,6 +2250,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('input', e => {
   const t = e.target; if (t.id==='wt') { saveWeightInput(t); return; }
+  if (t.dataset.batchIndex!==undefined && ui.batch) {ui.batch[Number(t.dataset.batchIndex)].amount=t.value; return;}
   if (t.id==='food-picker-search' && ui.foodPicker) { ui.foodPicker.query=t.value; const list=document.getElementById('food-picker-content'); if (list) list.innerHTML=foodPickerContent(); return; }
   if (t.id==='food-master-search') { ui.foodMaster.query=t.value; const list=document.getElementById('food-master-content'); if (list) list.innerHTML=foodMasterContent(); return; }
   if (!t.dataset.f || t.dataset.f==='date' || t.dataset.rerender!==undefined) return;
